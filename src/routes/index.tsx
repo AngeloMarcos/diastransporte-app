@@ -19,8 +19,9 @@ import { camposDeBusca } from "@/data/rotas";
 import { HomeSkeleton } from "@/components/site/Skeletons";
 import { ErroCarregamento } from "@/components/site/ErroCarregamento";
 import { origemAtual } from "@/lib/origem-atual.functions";
-import { dadosEstruturadosEmpresa } from "@/lib/seo";
+import { dadosEstruturadosEmpresa, OG_IMAGEM } from "@/lib/seo";
 import logo from "@/assets/logo.jpeg";
+import { focoDaFoto } from "@/lib/foco-foto";
 
 export const Route = createFileRoute("/")({
   loader: async () => ({
@@ -47,8 +48,10 @@ export const Route = createFileRoute("/")({
       // Achado revisando SEO: ver o mesmo comentário em transfers.$rota.tsx.
       ...(loaderData?.origem
         ? [
-            { property: "og:image", content: `${loaderData.origem}${logo}` },
-            { name: "twitter:image", content: `${loaderData.origem}${logo}` },
+            { property: "og:image", content: `${loaderData.origem}${OG_IMAGEM.caminho}` },
+            { property: "og:image:width", content: String(OG_IMAGEM.largura) },
+            { property: "og:image:height", content: String(OG_IMAGEM.altura) },
+            { name: "twitter:image", content: `${loaderData.origem}${OG_IMAGEM.caminho}` },
           ]
         : []),
       // Dado estruturado da empresa (nome, telefone, área e horário) — ver seo.ts.
@@ -143,6 +146,9 @@ function Home() {
           fetchPriority="high"
           decoding="async"
           className="absolute inset-0 size-full object-cover object-center"
+          style={{
+            objectPosition: focoDaFoto(texto(conteudo, "home_hero", "imagem", fotos.fileira)),
+          }}
         />
 
         <div className="absolute inset-0 overlay-escuro" />
@@ -282,6 +288,7 @@ function Home() {
                   width={960}
                   height={600}
                   className="aspect-[16/10] w-full object-cover object-center"
+                  style={{ objectPosition: focoDaFoto(v.foto) }}
                 />
 
                 <div className="p-5">
@@ -324,6 +331,7 @@ function Home() {
           width={1920}
           height={1080}
           className="absolute inset-0 size-full object-cover object-center"
+          style={{ objectPosition: focoDaFoto(fotos.frotaPorDoSol) }}
         />
 
         <div className="absolute inset-0 overlay-escuro" />

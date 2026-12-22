@@ -477,7 +477,7 @@ function AdminPage() {
             <button
               type="button"
               onClick={() => void pedirPermissaoNotificacao().then(setPermissaoNotif)}
-              className="mb-4 inline-flex min-h-11 items-center gap-1.5 text-sm text-primary underline-offset-4 hover:underline"
+              className="mb-4 inline-flex min-h-11 items-center gap-1.5 text-sm text-primary-text underline underline-offset-4 hover:no-underline"
             >
               <BellRing className="size-4" /> Ativar aviso no navegador para novas solicitações
             </button>
@@ -3318,10 +3318,7 @@ function CorridaDetalheDialog({ pedidoId }: { pedidoId: number }) {
                 <InfoCampo label="Voo" valor={p.numero_voo} />
                 <InfoCampo label="Categoria" valor={p.categoria_nome} />
                 <InfoCampo label="Trecho" valor={p.rota_trecho} />
-                <InfoCampo
-                  label="Valor"
-                  valor={p.valor === null ? null : formatBRL(p.valor)}
-                />
+                <InfoCampo label="Valor" valor={p.valor === null ? null : formatBRL(p.valor)} />
                 <InfoCampo
                   label="Passageiros"
                   valor={p.passageiros === null ? null : String(p.passageiros)}
@@ -3534,8 +3531,7 @@ function CamposTrechoValor({
           <p className="mt-1 text-xs text-destructive">Use só números, ex.: 650 ou 1.600.</p>
         ) : sugerido !== null && valorAtual !== sugerido ? (
           <p className="mt-1 text-xs text-muted-foreground">
-            Tabela para {carroGrande ? "carro grande" : "carro pequeno"}:{" "}
-            {formatBRL(sugerido)}.{" "}
+            Tabela para {carroGrande ? "carro grande" : "carro pequeno"}: {formatBRL(sugerido)}.{" "}
             <button
               type="button"
               className="text-primary-text underline underline-offset-2"
@@ -5486,7 +5482,7 @@ function AdminAgendamentos() {
           <Link
             to="/admin"
             search={{ aba: "corridas" }}
-            className="font-medium text-primary underline-offset-4 hover:underline"
+            className="font-medium text-primary-text underline underline-offset-4 hover:no-underline"
           >
             Abrir Pedidos
           </Link>

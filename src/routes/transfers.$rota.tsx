@@ -39,7 +39,7 @@ import {
 } from "@/components/ui/accordion";
 import { toast } from "sonner";
 import { EMPRESA, formatBRL, precoFinal, type Rota } from "@/data/rotas";
-import { dadosEstruturadosServico } from "@/lib/seo";
+import { dadosEstruturadosServico, OG_IMAGEM } from "@/lib/seo";
 import { listRotas } from "@/lib/rotas.functions";
 import { mensagemReserva, whatsappLink } from "@/lib/whatsapp";
 import { adicionarAoCarrinho } from "@/lib/carrinho";
@@ -49,6 +49,7 @@ import { origemAtual } from "@/lib/origem-atual.functions";
 import { hojeEmMaranhao } from "@/lib/fuso-maranhao";
 import { periodoPelaHora } from "@/lib/periodo";
 import logo from "@/assets/logo.jpeg";
+import { focoDaFoto } from "@/lib/foco-foto";
 
 const OUTRO_EMBARQUE = "outro";
 
@@ -87,8 +88,10 @@ export const Route = createFileRoute("/transfers/$rota")({
         // relativo ao navegador de quem compartilhou.
         ...(origem
           ? [
-              { property: "og:image", content: `${origem}${logo}` },
-              { name: "twitter:image", content: `${origem}${logo}` },
+              { property: "og:image", content: `${origem}${OG_IMAGEM.caminho}` },
+              { property: "og:image:width", content: String(OG_IMAGEM.largura) },
+              { property: "og:image:height", content: String(OG_IMAGEM.altura) },
+              { name: "twitter:image", content: `${origem}${OG_IMAGEM.caminho}` },
             ]
           : []),
         // Achado revisando SEO: nenhuma página do site tinha dado
@@ -405,6 +408,7 @@ function RotaDetalhe() {
               decoding="async"
               fetchPriority={indice === 0 ? "high" : "auto"}
               className="aspect-[16/10] w-full object-cover object-center"
+              style={{ objectPosition: focoDaFoto(rota.galeria[indice]) }}
             />
 
             <div className="absolute inset-x-0 bottom-0 flex items-center justify-between p-3">

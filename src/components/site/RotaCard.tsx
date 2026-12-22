@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { ArrowRight, Clock, MapPin } from "lucide-react";
 import { formatBRL, type Rota } from "@/data/rotas";
 import { Button } from "@/components/ui/button";
+import { focoDaFoto } from "@/lib/foco-foto";
 
 export function RotaCard({
   rota,
@@ -25,6 +26,7 @@ export function RotaCard({
           width={800}
           height={600}
           className="absolute inset-0 size-full object-cover object-center transition-transform duration-500 group-hover:scale-105"
+          style={{ objectPosition: focoDaFoto(rota.foto) }}
         />
         {/* Achado revisando um print de referência trazido pelo usuário:
             selos empilhados sobre a foto (direção + destaque), em cores

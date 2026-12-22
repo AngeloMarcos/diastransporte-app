@@ -16,6 +16,7 @@ import { whatsappLink } from "@/lib/whatsapp";
 import { origemAtual } from "@/lib/origem-atual.functions";
 import { cn } from "@/lib/utils";
 import logo from "@/assets/logo.jpeg";
+import { OG_IMAGEM } from "@/lib/seo";
 
 export const Route = createFileRoute("/transfers/")({
   // Achado revisando UX: a busca da home, quando o termo batia com mais de
@@ -41,8 +42,10 @@ export const Route = createFileRoute("/transfers/")({
       // Achado revisando SEO: ver o mesmo comentário em transfers.$rota.tsx.
       ...(loaderData?.origem
         ? [
-            { property: "og:image", content: `${loaderData.origem}${logo}` },
-            { name: "twitter:image", content: `${loaderData.origem}${logo}` },
+            { property: "og:image", content: `${loaderData.origem}${OG_IMAGEM.caminho}` },
+            { property: "og:image:width", content: String(OG_IMAGEM.largura) },
+            { property: "og:image:height", content: String(OG_IMAGEM.altura) },
+            { name: "twitter:image", content: `${loaderData.origem}${OG_IMAGEM.caminho}` },
           ]
         : []),
     ],
@@ -160,7 +163,7 @@ function Transfers() {
               href={whatsappLink("Olá! Quero um orçamento de carro grande para um trecho.")}
               target="_blank"
               rel="noreferrer"
-              className="text-primary underline-offset-4 hover:underline"
+              className="text-primary-text underline underline-offset-4 hover:no-underline"
             >
               peça um orçamento pelo WhatsApp
             </a>

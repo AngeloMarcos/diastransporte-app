@@ -20,6 +20,7 @@ import { ErroCarregamento } from "@/components/site/ErroCarregamento";
 import { origemAtual } from "@/lib/origem-atual.functions";
 import { hojeEmMaranhao } from "@/lib/fuso-maranhao";
 import logo from "@/assets/logo.jpeg";
+import { OG_IMAGEM } from "@/lib/seo";
 
 export const Route = createFileRoute("/carrinho")({
   // Só pra montar a URL absoluta do og:image abaixo — o carrinho em si é
@@ -43,8 +44,10 @@ export const Route = createFileRoute("/carrinho")({
       // Achado revisando SEO: ver o mesmo comentário em transfers.$rota.tsx.
       ...(loaderData?.origem
         ? [
-            { property: "og:image", content: `${loaderData.origem}${logo}` },
-            { name: "twitter:image", content: `${loaderData.origem}${logo}` },
+            { property: "og:image", content: `${loaderData.origem}${OG_IMAGEM.caminho}` },
+            { property: "og:image:width", content: String(OG_IMAGEM.largura) },
+            { property: "og:image:height", content: String(OG_IMAGEM.altura) },
+            { name: "twitter:image", content: `${loaderData.origem}${OG_IMAGEM.caminho}` },
           ]
         : []),
     ],
@@ -238,8 +241,8 @@ function Carrinho() {
               {concluida.quantidade === 1 ? "Reserva registrada!" : "Reservas registradas!"}
             </p>
             <p className="mt-2 text-sm text-muted-foreground">
-              Vamos confirmar o carro e o horário pelo WhatsApp que você informou. Se a conversa
-              não abriu, toque no botão abaixo.
+              Vamos confirmar o carro e o horário pelo WhatsApp que você informou. Se a conversa não
+              abriu, toque no botão abaixo.
             </p>
             <div className="mt-6 flex flex-wrap justify-center gap-2">
               <Button asChild className="bg-whats text-whats-foreground hover:bg-whats/90">

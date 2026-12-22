@@ -67,7 +67,10 @@ function Termos() {
       <Secao titulo="Cancelamento e alterações">
         <p>
           As regras estão na{" "}
-          <Link to="/cancelamento" className="text-primary underline-offset-4 hover:underline">
+          <Link
+            to="/cancelamento"
+            className="text-primary-text underline underline-offset-4 hover:no-underline"
+          >
             política de cancelamento
           </Link>
           .
@@ -77,7 +80,10 @@ function Termos() {
       <Secao titulo="Seus dados">
         <p>
           O uso dos seus dados está descrito na{" "}
-          <Link to="/privacidade" className="text-primary underline-offset-4 hover:underline">
+          <Link
+            to="/privacidade"
+            className="text-primary-text underline underline-offset-4 hover:no-underline"
+          >
             política de privacidade
           </Link>
           .

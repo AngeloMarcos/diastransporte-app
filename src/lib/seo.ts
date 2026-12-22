@@ -108,3 +108,12 @@ export function dadosEstruturadosServico(
     },
   };
 }
+
+/** Imagem de compartilhamento (og:image / twitter:image), 1200×630 com a frota
+ * — antes era a logo quadrada, que o WhatsApp e o Facebook cortavam. Arquivo
+ * em public/, gerado a partir de public/frota/frota-6.jpeg. */
+export const OG_IMAGEM = {
+  caminho: "/og-dias-transporte.jpg",
+  largura: 1200,
+  altura: 630,
+} as const;

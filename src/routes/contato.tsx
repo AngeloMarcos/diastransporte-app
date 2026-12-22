@@ -14,6 +14,7 @@ import { linkTelefone, novoLeadSchema } from "@/lib/leads";
 import { whatsappLink } from "@/lib/whatsapp";
 import { listConteudo } from "@/lib/conteudo.functions";
 import { mapearConteudo, texto } from "@/lib/conteudo";
+import { focoDaFoto } from "@/lib/foco-foto";
 
 export const Route = createFileRoute("/contato")({
   loader: () => listConteudo(),
@@ -70,6 +71,11 @@ function Contato() {
           fetchPriority="high"
           decoding="async"
           className="absolute inset-0 size-full object-cover object-center"
+          style={{
+            objectPosition: focoDaFoto(
+              texto(conteudo, "contato_intro", "imagem", fotos.cronosNoite),
+            ),
+          }}
         />
 
         <div className="absolute inset-0 overlay-escuro" />

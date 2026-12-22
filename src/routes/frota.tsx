@@ -9,6 +9,8 @@ import { FrotaSkeleton, ListagemHeroSkeleton } from "@/components/site/Skeletons
 import { ErroCarregamento } from "@/components/site/ErroCarregamento";
 import { origemAtual } from "@/lib/origem-atual.functions";
 import logo from "@/assets/logo.jpeg";
+import { focoDaFoto } from "@/lib/foco-foto";
+import { OG_IMAGEM } from "@/lib/seo";
 
 export const Route = createFileRoute("/frota")({
   loader: async () => ({
@@ -34,8 +36,10 @@ export const Route = createFileRoute("/frota")({
       // Achado revisando SEO: ver o mesmo comentário em transfers.$rota.tsx.
       ...(loaderData?.origem
         ? [
-            { property: "og:image", content: `${loaderData.origem}${logo}` },
-            { name: "twitter:image", content: `${loaderData.origem}${logo}` },
+            { property: "og:image", content: `${loaderData.origem}${OG_IMAGEM.caminho}` },
+            { property: "og:image:width", content: String(OG_IMAGEM.largura) },
+            { property: "og:image:height", content: String(OG_IMAGEM.altura) },
+            { name: "twitter:image", content: `${loaderData.origem}${OG_IMAGEM.caminho}` },
           ]
         : []),
     ],
@@ -100,6 +104,7 @@ function Frota() {
                   width={960}
                   height={600}
                   className="absolute inset-0 size-full object-cover object-center"
+                  style={{ objectPosition: focoDaFoto(v.foto) }}
                 />
               </div>
               <div className="p-6">
@@ -133,6 +138,7 @@ function Frota() {
                 width={600}
                 height={600}
                 className="absolute inset-0 size-full object-cover object-center"
+                style={{ objectPosition: focoDaFoto(g.foto) }}
               />
             </div>
           ))}
