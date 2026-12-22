@@ -338,6 +338,10 @@ export type NovoPedidoInput = {
   ponto_chegada: string | null;
   numero_voo: string | null;
   categoria_veiculo_id: string | null;
+  /** Trecho da tabela, valor cobrado (reais inteiros) e passageiros — opcionais. */
+  rota_id?: string | null;
+  valor?: number | null;
+  passageiros?: number | null;
   observacoes_internas?: string;
 };
 

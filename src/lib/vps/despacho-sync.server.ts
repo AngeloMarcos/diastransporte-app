@@ -86,11 +86,12 @@ export async function criarPedidoDespacho(
       INSERT INTO public.pedidos
         (codigo_reserva_canal, canal_venda_id, cidade_atendimento, data_hora_encontro,
          direcao, passageiro_nome, passageiro_telefone, ponto_partida, ponto_chegada,
-         categoria_veiculo_id)
+         categoria_veiculo_id, rota_id, valor, passageiros)
       VALUES (${codigoReservaCanal}, ${canal.id}, ${cidadeAtendimento},
               ${combinarDataHora(agendamento.data_viagem, agendamento.hora)}, ${direcao},
               ${agendamento.contato_nome ?? usuario?.nome ?? "Cliente do site"}, ${agendamento.contato_telefone},
-              ${agendamento.embarque_local ?? rota.origem}, ${rota.destino}, ${categoria.id})
+              ${agendamento.embarque_local ?? rota.origem}, ${rota.destino}, ${categoria.id},
+              ${agendamento.rota_id}, ${agendamento.valor}, ${agendamento.passageiros})
       ON CONFLICT (codigo_reserva_canal) WHERE codigo_reserva_canal IS NOT NULL AND codigo_reserva_canal <> ''
       DO NOTHING
       RETURNING id

@@ -175,6 +175,7 @@ import {
   type PeriodoPainel,
 } from "@/lib/painel-kpis";
 import { GraficoReservasDia, SeletorPeriodo } from "@/components/admin/GraficoReservasDia";
+import { cidadeDaRota, lerPassageiros, lerValorReais, valorDaTabela } from "@/lib/pedido-valor";
 import logo from "@/assets/logo-96.webp";
 import { EMPRESA, formatBRL } from "@/data/rotas";
 import {
@@ -2480,6 +2481,9 @@ function exportarPedidosCSV(linhas: CorridaRow[]) {
     "data_encontro",
     "status",
     "motorista",
+    "trecho",
+    "passageiros",
+    "valor",
   ];
   const corpo = linhas.map((r) => [
     r.id,
@@ -2493,6 +2497,9 @@ function exportarPedidosCSV(linhas: CorridaRow[]) {
     r.data_hora_encontro,
     PEDIDO_STATUS_META[r.status as PedidoStatus].label,
     r.fornecedor_nome ?? "",
+    r.rota_trecho ?? "",
+    r.passageiros ?? "",
+    r.valor ?? "",
   ]);
   const csv = [cabecalho, ...corpo]
     .map((linha) => linha.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(","))
@@ -2730,7 +2737,13 @@ function AdminPedidos() {
         </div>
         <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
           <p className="text-xs text-muted-foreground">
-            {isFetching ? "Atualizando…" : `${data?.length ?? 0} pedido(s)`}
+            {isFetching
+              ? "Atualizando…"
+              : `${data?.length ?? 0} pedido(s)${
+                  (data ?? []).some((r) => r.valor !== null)
+                    ? ` · ${formatBRL((data ?? []).reduce((soma, r) => soma + (r.valor ?? 0), 0))} em valor`
+                    : ""
+                }`}
           </p>
           <div className="flex gap-2">
             {filtrosAtivos && (
@@ -2778,6 +2791,7 @@ function AdminPedidos() {
                 <TableHead>Passageiro</TableHead>
                 <TableHead>Dir.</TableHead>
                 <TableHead>Canal</TableHead>
+                <TableHead className="text-right">Valor</TableHead>
                 <TableHead>Motorista</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead></TableHead>
@@ -2795,6 +2809,13 @@ function AdminPedidos() {
                   <TableCell className="max-w-40 truncate text-xs">{p.passageiro_nome}</TableCell>
                   <TableCell className="text-xs">{p.direcao}</TableCell>
                   <TableCell className="text-xs">{p.canal_nome ?? "—"}</TableCell>
+                  <TableCell className="whitespace-nowrap text-right text-xs tabular-nums">
+                    {p.valor === null ? (
+                      <span className="text-muted-foreground">—</span>
+                    ) : (
+                      formatBRL(p.valor)
+                    )}
+                  </TableCell>
                   <TableCell className="text-xs">
                     {p.fornecedor_nome ?? <span className="text-muted-foreground">—</span>}
                   </TableCell>
@@ -2855,6 +2876,9 @@ function formularioDoPedido(p: PedidoDetalheRow) {
     ponto_chegada: p.ponto_chegada ?? "",
     numero_voo: p.numero_voo ?? "",
     categoria_veiculo_id: p.categoria_veiculo_id ?? "",
+    rota_id: p.rota_id ?? "",
+    valor: p.valor === null ? "" : String(p.valor),
+    passageiros: p.passageiros === null ? "" : String(p.passageiros),
   };
 }
 
@@ -2927,6 +2951,7 @@ function CorridaDetalheDialog({ pedidoId }: { pedidoId: number }) {
         ponto_chegada: form.ponto_chegada.trim() || null,
         numero_voo: form.numero_voo.trim() || null,
         categoria_veiculo_id: form.categoria_veiculo_id || null,
+        ...trechoValorParaEnvio(form),
       });
     },
     onSuccess: () => {
@@ -3271,6 +3296,11 @@ function CorridaDetalheDialog({ pedidoId }: { pedidoId: number }) {
                   value={form.ponto_chegada}
                   onChange={(v) => setForm((f) => (f ? { ...f, ponto_chegada: v } : f))}
                 />
+                <CamposTrechoValor
+                  form={form}
+                  onChange={(patch) => setForm((f) => (f ? { ...f, ...patch } : f))}
+                  categorias={categorias}
+                />
               </div>
             ) : (
               <div className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
@@ -3287,6 +3317,15 @@ function CorridaDetalheDialog({ pedidoId }: { pedidoId: number }) {
                 <InfoCampo label="Chegada" valor={p.ponto_chegada} />
                 <InfoCampo label="Voo" valor={p.numero_voo} />
                 <InfoCampo label="Categoria" valor={p.categoria_nome} />
+                <InfoCampo label="Trecho" valor={p.rota_trecho} />
+                <InfoCampo
+                  label="Valor"
+                  valor={p.valor === null ? null : formatBRL(p.valor)}
+                />
+                <InfoCampo
+                  label="Passageiros"
+                  valor={p.passageiros === null ? null : String(p.passageiros)}
+                />
                 <InfoCampo label="Emitido em" valor={formatarDataHora(p.data_emissao)} />
                 <InfoCampo label="Alterado em" valor={formatarDataHora(p.data_alteracao)} />
               </div>
@@ -3386,8 +3425,146 @@ const CORRIDA_VAZIA = {
   // Achado revisando UX: faltava aqui (nunca dava pra escolher Empresa ao
   // criar uma corrida manual, só quando ela vinha por importação).
   empresa_cliente_id: "" as string,
+  rota_id: "" as string,
+  valor: "",
+  passageiros: "",
   observacoes_internas: "",
 };
+
+type CamposTrechoValorForm = {
+  rota_id: string;
+  valor: string;
+  passageiros: string;
+  ponto_partida: string;
+  ponto_chegada: string;
+  cidade_atendimento: string;
+  categoria_veiculo_id: string;
+  data_hora_encontro: string;
+};
+
+/** Converte os três campos do formulário para o servidor; erro em texto claro. */
+function trechoValorParaEnvio(form: CamposTrechoValorForm): {
+  rota_id: string | null;
+  valor: number | null;
+  passageiros: number | null;
+} {
+  const valor = lerValorReais(form.valor);
+  if (valor === "invalido") throw new Error("Valor inválido: use só números, ex.: 650 ou 1.600.");
+  const passageiros = lerPassageiros(form.passageiros);
+  if (passageiros === "invalido") throw new Error("Passageiros: um número de 1 a 60.");
+  return { rota_id: form.rota_id || null, valor, passageiros };
+}
+
+/** Trecho, valor e passageiros do pedido (auditoria do site, A6): escolher a
+ * rota preenche partida, chegada e cidade quando estão vazias e sugere o
+ * preço da tabela pelo carro (categoria) e pelo horário do encontro. */
+function CamposTrechoValor({
+  form,
+  onChange,
+  categorias,
+}: {
+  form: CamposTrechoValorForm;
+  onChange: (patch: Partial<CamposTrechoValorForm>) => void;
+  categorias: { id: string; nome: string }[] | undefined;
+}) {
+  const { data: rotas } = useQuery({
+    queryKey: ["admin-rotas"],
+    queryFn: () => listarRotasAdmin(),
+  });
+  const rota = (rotas ?? []).find((r) => r.id === form.rota_id);
+  const categoria = (categorias ?? []).find((c) => c.id === form.categoria_veiculo_id);
+  const carroGrande = /grande/i.test(categoria?.nome ?? "");
+  const sugerido =
+    rota && form.data_hora_encontro
+      ? valorDaTabela(rota, { carroGrande, dataHora: form.data_hora_encontro })
+      : null;
+  const valorAtual = lerValorReais(form.valor);
+
+  function escolherRota(id: string) {
+    if (id === "sem-rota") {
+      onChange({ rota_id: "" });
+      return;
+    }
+    const r = (rotas ?? []).find((x) => x.id === id);
+    if (!r) return;
+    const preco = form.data_hora_encontro
+      ? valorDaTabela(r, { carroGrande, dataHora: form.data_hora_encontro })
+      : null;
+    onChange({
+      rota_id: id,
+      ...(form.ponto_partida.trim() ? {} : { ponto_partida: r.origem }),
+      ...(form.ponto_chegada.trim() ? {} : { ponto_chegada: r.destino }),
+      ...(form.cidade_atendimento.trim() ? {} : { cidade_atendimento: cidadeDaRota(r) }),
+      ...(form.valor.trim() || preco === null ? {} : { valor: String(preco) }),
+    });
+  }
+
+  return (
+    <fieldset className="grid gap-4 rounded-lg border border-border p-4 md:col-span-2 md:grid-cols-3">
+      <legend className="px-1 text-sm font-medium">Trecho e valor</legend>
+      <div className="md:col-span-3">
+        <Label>Rota</Label>
+        <Select value={form.rota_id || "sem-rota"} onValueChange={escolherRota}>
+          <SelectTrigger className="mt-2 h-11">
+            <SelectValue placeholder="Sem rota da tabela" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="sem-rota">Sem rota da tabela (trecho avulso)</SelectItem>
+            {(rotas ?? []).map((r) => (
+              <SelectItem key={r.id} value={r.id}>
+                {r.origem} → {r.destino}
+                {r.ativo ? "" : " (inativa)"}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      <div className="md:col-span-2">
+        <Label htmlFor="pedido-valor">Valor cobrado (R$)</Label>
+        <Input
+          id="pedido-valor"
+          className="mt-2 h-11"
+          inputMode="decimal"
+          placeholder="Ex.: 650"
+          value={form.valor}
+          onChange={(e) => onChange({ valor: e.target.value })}
+          aria-invalid={valorAtual === "invalido"}
+        />
+        {valorAtual === "invalido" ? (
+          <p className="mt-1 text-xs text-destructive">Use só números, ex.: 650 ou 1.600.</p>
+        ) : sugerido !== null && valorAtual !== sugerido ? (
+          <p className="mt-1 text-xs text-muted-foreground">
+            Tabela para {carroGrande ? "carro grande" : "carro pequeno"}:{" "}
+            {formatBRL(sugerido)}.{" "}
+            <button
+              type="button"
+              className="text-primary-text underline underline-offset-2"
+              onClick={() => onChange({ valor: String(sugerido) })}
+            >
+              Usar
+            </button>
+          </p>
+        ) : rota && !form.data_hora_encontro ? (
+          <p className="mt-1 text-xs text-muted-foreground">
+            Preencha a data e hora para ver o valor da tabela.
+          </p>
+        ) : null}
+      </div>
+      <div>
+        <Label htmlFor="pedido-passageiros">Passageiros</Label>
+        <Input
+          id="pedido-passageiros"
+          className="mt-2 h-11"
+          inputMode="numeric"
+          placeholder="Ex.: 3"
+          value={form.passageiros}
+          onChange={(e) => onChange({ passageiros: e.target.value })}
+          aria-invalid={lerPassageiros(form.passageiros) === "invalido"}
+        />
+      </div>
+    </fieldset>
+  );
+}
 
 function NovaCorridaDialog() {
   const queryClient = useQueryClient();
@@ -3433,6 +3610,7 @@ function NovaCorridaDialog() {
         ponto_chegada: form.ponto_chegada || null,
         numero_voo: form.numero_voo || null,
         categoria_veiculo_id: form.categoria_veiculo_id || null,
+        ...trechoValorParaEnvio(form),
         observacoes_internas: form.observacoes_internas,
       });
     },
@@ -3583,6 +3761,11 @@ function NovaCorridaDialog() {
             label="Ponto de chegada"
             value={form.ponto_chegada}
             onChange={(v) => setForm((f) => ({ ...f, ponto_chegada: v }))}
+          />
+          <CamposTrechoValor
+            form={form}
+            onChange={(patch) => setForm((f) => ({ ...f, ...patch }))}
+            categorias={categorias}
           />
         </div>
 

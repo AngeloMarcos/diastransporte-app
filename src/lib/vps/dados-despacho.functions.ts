@@ -122,6 +122,10 @@ type PedidoListaRow = {
   empresa_nome_join: string | null;
   canal_nome: string | null;
   fornecedor_nome: string | null;
+  rota_id: string | null;
+  valor: number | null;
+  passageiros: number | null;
+  rota_trecho: string | null;
 };
 
 // Painel resumido do despacho (status/hoje/sem motorista) — existia como a
@@ -225,12 +229,14 @@ export const vpsListarPedidosAdmin = createServerFn({ method: "GET" })
     const linhas = await sql<PedidoListaRow[]>`
       SELECT p.id, p.codigo_reserva_canal, p.empresa_cliente_id, p.canal_venda_id, p.cidade_atendimento,
              p.hotel, p.data_hora_encontro, p.data_emissao, p.data_alteracao, p.direcao,
-             p.passageiro_nome, p.fornecedor_id, p.status,
-             e.nome AS empresa_nome_join, c.nome AS canal_nome, f.nome AS fornecedor_nome
+             p.passageiro_nome, p.fornecedor_id, p.status, p.rota_id, p.valor, p.passageiros,
+             e.nome AS empresa_nome_join, c.nome AS canal_nome, f.nome AS fornecedor_nome,
+             r.origem || ' → ' || r.destino AS rota_trecho
         FROM public.pedidos p
         LEFT JOIN public.empresas_clientes e ON e.id = p.empresa_cliente_id
         LEFT JOIN public.canais_venda c ON c.id = p.canal_venda_id
         LEFT JOIN public.fornecedores f ON f.id = p.fornecedor_id
+        LEFT JOIN public.rotas r ON r.id = p.rota_id
        WHERE ${cond}
        ORDER BY p.data_hora_encontro DESC
        LIMIT 500
@@ -260,8 +266,10 @@ export const vpsPedidoDetalheAdmin = createServerFn({ method: "GET" })
     await ctx.admin();
     const linhas = await ctx.sql<PedidoDetalheRow[]>`
       SELECT p.*, e.nome AS empresa_nome_join, c.nome AS canal_nome, cat.nome AS categoria_nome,
-             f.id AS fornecedor_id_join, f.nome AS fornecedor_nome
+             f.id AS fornecedor_id_join, f.nome AS fornecedor_nome,
+             r.origem || ' → ' || r.destino AS rota_trecho
         FROM public.pedidos p
+        LEFT JOIN public.rotas r ON r.id = p.rota_id
         LEFT JOIN public.empresas_clientes e ON e.id = p.empresa_cliente_id
         LEFT JOIN public.canais_venda c ON c.id = p.canal_venda_id
         LEFT JOIN public.categorias_veiculo cat ON cat.id = p.categoria_veiculo_id
@@ -303,6 +311,11 @@ const novoPedidoSchema = z.object({
   ponto_chegada: z.string().nullable().default(null),
   numero_voo: z.string().nullable().default(null),
   categoria_veiculo_id: z.string().uuid().nullable().default(null),
+  // Auditoria do site (A6): trecho, valor cobrado e passageiros, para a
+  // receita e os relatórios do despacho. Opcionais, como nos importados.
+  rota_id: z.string().uuid().nullable().default(null),
+  valor: z.number().int("Valor em reais inteiros.").min(0).max(1_000_000).nullable().default(null),
+  passageiros: z.number().int().min(1).max(60).nullable().default(null),
   observacoes_internas: z.string().optional().default(""),
 });
 
@@ -316,11 +329,12 @@ export const vpsCriarPedido = createServerFn({ method: "POST" })
         INSERT INTO public.pedidos
           (codigo_reserva_canal, empresa_cliente_id, canal_venda_id, cidade_atendimento, hotel,
            data_hora_encontro, direcao, passageiro_nome, passageiro_telefone, ponto_partida,
-           ponto_chegada, numero_voo, categoria_veiculo_id)
+           ponto_chegada, numero_voo, categoria_veiculo_id, rota_id, valor, passageiros)
         VALUES (${data.codigo_reserva_canal}, ${data.empresa_cliente_id}, ${data.canal_venda_id},
                 ${data.cidade_atendimento}, ${data.hotel}, ${data.data_hora_encontro}, ${data.direcao},
                 ${data.passageiro_nome}, ${data.passageiro_telefone}, ${data.ponto_partida},
-                ${data.ponto_chegada}, ${data.numero_voo}, ${data.categoria_veiculo_id})
+                ${data.ponto_chegada}, ${data.numero_voo}, ${data.categoria_veiculo_id},
+                ${data.rota_id}, ${data.valor}, ${data.passageiros})
         RETURNING id
       `;
       if (!pedido) throw new Error("Não foi possível criar o pedido.");
@@ -371,6 +385,9 @@ const CAMPOS_PEDIDO_AUDITADOS = [
   "ponto_chegada",
   "numero_voo",
   "categoria_veiculo_id",
+  "rota_id",
+  "valor",
+  "passageiros",
 ] as const;
 
 const edicaoPedidoSchema = novoPedidoSchema.omit({ observacoes_internas: true }).extend({
@@ -405,7 +422,10 @@ export const vpsAtualizarPedido = createServerFn({ method: "POST" })
         ponto_partida = ${data.ponto_partida},
         ponto_chegada = ${data.ponto_chegada},
         numero_voo = ${data.numero_voo},
-        categoria_veiculo_id = ${data.categoria_veiculo_id}
+        categoria_veiculo_id = ${data.categoria_veiculo_id},
+        rota_id = ${data.rota_id},
+        valor = ${data.valor},
+        passageiros = ${data.passageiros}
       WHERE id = ${data.id}
       RETURNING id
     `;
