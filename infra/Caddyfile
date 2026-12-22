@@ -5,7 +5,7 @@
 # IP — o reverse_proxy do Caddy já envia os três por padrão; não remova.
 #
 # Pré-requisito do certificado: o DNS de www.diastransporte.site tem que
-# apontar SÓ pra esta VPS (179.197.74.90). Um segundo registro A (de outro
+# apontar SÓ pra esta VPS (200.141.22.231). Um segundo registro A (de outro
 # provedor) faz parte das validações caírem no outro servidor.
 
 www.diastransporte.site {
@@ -29,9 +29,9 @@ www.diastransporte.site {
 # car-fleet-co (backoffice de despacho) roda num container à parte, do outro
 # projeto docker-compose nesta mesma VPS — este Caddy não está na rede dele,
 # então em vez de reverse_proxy por nome de serviço, aponta pro IP público +
-# porta publicada (179.197.74.90:3001), via hairpin NAT do próprio Docker.
+# porta publicada (200.141.22.231:3001), via hairpin NAT do próprio Docker.
 # Só faz sentido enquanto o car-fleet-co existir (ele está sendo aposentado
 # pela fusão).
 # painel.diastransporte.site {
-# 	reverse_proxy 179.197.74.90:3001
+# 	reverse_proxy 200.141.22.231:3001
 # }

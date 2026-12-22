@@ -5,10 +5,10 @@ description: Operate the Dias Transporte app on its VPS — logs, restart, rollb
 
 ## Where things are
 
-- Host `179.197.74.90` (Hostinger, Debian), user `deploy`, key `~/.ssh/dias_transporte_claude`.
+- Host `200.141.22.231` (Hostinger, Debian), user `deploy`, key `~/.ssh/dias_transporte_claude`.
 - App: `/opt/diastransporte-app`, compose file `docker-compose.staging.yml` (the name is historical; it is the production stack): services `app`, `db` (Postgres 16, volume `diastransporte-app_db`), `caddy` (80/443, Let's Encrypt for `www.diastransporte.site`), `autoheal`. The app is **not** published on any host port; only Caddy is.
-- Old stacks `/opt/dias-transporte` and `/opt/car-fleet-co` are stopped (volumes kept). Do not start the old Caddy: it would fight the new one for 80/443.
-- DNS lives in the Hostinger panel (owner-managed): `A www → 179.197.74.90`. The apex `@` is not set up; its Caddy block is commented out in `infra/Caddyfile`.
+- This server replaced the old VPS (`179.197.74.90`, lost with its data) on 2026-12-22. Only `/opt/diastransporte-app` exists; there are no old stacks.
+- DNS lives in the Hostinger panel (owner-managed): `A www → 200.141.22.231`. The apex `@` is not set up; its Caddy block is commented out in `infra/Caddyfile`.
 
 ## Everyday commands (prefix: `cd /opt/diastransporte-app && docker compose -f docker-compose.staging.yml`)
 

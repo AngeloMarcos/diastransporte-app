@@ -33,7 +33,7 @@ clearly in your report whether a change is only pushed or also live and verified
 
 5. **Deploy** (only when the user wants it live):
    ```sh
-   ssh -i ~/.ssh/dias_transporte_claude deploy@179.197.74.90 "cd /opt/diastransporte-app \
+   ssh -i ~/.ssh/dias_transporte_claude deploy@200.141.22.231 "cd /opt/diastransporte-app \
      && git fetch -q origin && git reset -q --hard origin/main \
      && docker compose -f docker-compose.staging.yml build app \
      && docker compose -f docker-compose.staging.yml run --rm -T app node db/migrate.mjs \
@@ -42,6 +42,6 @@ clearly in your report whether a change is only pushed or also live and verified
    If `infra/Caddyfile` changed: `docker compose -f docker-compose.staging.yml up -d --force-recreate caddy`
    (the file is a single-file bind mount; `caddy reload` would read the old inode).
 
-6. **Verify live** with `curl --resolve www.diastransporte.site:443:179.197.74.90 https://www.diastransporte.site/…`
+6. **Verify live** with `curl --resolve www.diastransporte.site:443:200.141.22.231 https://www.diastransporte.site/…`
    (bypasses stale DNS caches): status codes of the main pages, headers, and — for server
    behaviour — a real call. Clean up any test rows you created.

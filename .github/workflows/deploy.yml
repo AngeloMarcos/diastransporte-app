@@ -3,7 +3,7 @@ name: Deploy VPS
 # Deploy manual (workflow_dispatch): faz na VPS o mesmo que o passo 5 da skill
 # "deploy" — busca o commit, reconstrói a imagem, aplica migrations e recria o app.
 # Precisa dos segredos do repositório (Settings → Secrets and variables → Actions):
-#   SSH_HOST  → IP ou host da VPS (179.197.74.90)
+#   SSH_HOST  → IP ou host da VPS (200.141.22.231)
 #   SSH_USER  → usuário com acesso ao diretório do app e ao grupo docker (deploy)
 #   SSH_KEY   → chave privada SSH (a pública já precisa estar em ~/.ssh/authorized_keys)
 #   SSH_PORT  → opcional (padrão 22)

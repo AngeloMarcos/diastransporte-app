@@ -28,10 +28,10 @@ INSERT INTO public.conteudo_site (id, chave, secao, titulo, texto, imagem, ordem
   ('66df8aa4-dd8a-40e3-94d9-d86859a1736f', 'home_sobre', 'home', 'Rotas mais pedidas', 'Valores por veículo, já com combustível, pedágio e motorista.', '', 2, '2026-08-09T17:09:45.239783+00:00', '2026-08-09T17:12:41.180068+00:00')
 ON CONFLICT (chave) DO NOTHING;
 
--- Reservas históricas (user_id vira NULL: as contas serão recriadas no login próprio).
+-- Reservas de exemplo (dados fictícios; user_id NULL = sem conta vinculada).
 INSERT INTO public.agendamentos (id, user_id, rota_id, trecho, data_viagem, hora, periodo, carro, passageiros, valor, embarque_local, observacoes, contato_nome, contato_telefone, status, created_at, updated_at) VALUES
-  ('b4dd67d6-aee1-42e9-ad06-2c7acbfd4363', NULL, '5968f178-d1b6-4dc1-9d20-3a39aad53e10', 'São Luís → Barreirinhas', '2026-09-10', '08:00', 'dia', 'pequeno', 2, 650, 'Aeroporto Marechal Cunha Machado (São Luís)', NULL, 'Cliente Teste', '98981506268', 'pendente', '2026-08-11T01:01:27.469057+00:00', '2026-08-14T07:01:09.882621+00:00'),
-  ('aa1b8a5a-a347-4db5-81a0-90934fde60c7', NULL, '5968f178-d1b6-4dc1-9d20-3a39aad53e10', 'São Luís → Barreirinhas', '2026-09-20', NULL, 'dia', 'pequeno', 2, 650, 'Aeroporto Marechal Cunha Machado (São Luís)', NULL, 'Angelo Bispo', '11991909106', 'pendente', '2026-08-11T01:18:29.67911+00:00', '2026-08-14T07:01:09.882621+00:00')
+  ('b4dd67d6-aee1-42e9-ad06-2c7acbfd4363', NULL, '5968f178-d1b6-4dc1-9d20-3a39aad53e10', 'São Luís → Barreirinhas', '2026-09-10', '08:00', 'dia', 'pequeno', 2, 650, 'Aeroporto Marechal Cunha Machado (São Luís)', NULL, 'Cliente Exemplo 1', '98900000001', 'pendente', '2026-08-11T01:01:27.469057+00:00', '2026-08-14T07:01:09.882621+00:00'),
+  ('aa1b8a5a-a347-4db5-81a0-90934fde60c7', NULL, '5968f178-d1b6-4dc1-9d20-3a39aad53e10', 'São Luís → Barreirinhas', '2026-09-20', NULL, 'dia', 'pequeno', 2, 650, 'Aeroporto Marechal Cunha Machado (São Luís)', NULL, 'Cliente Exemplo 2', '98900000002', 'pendente', '2026-08-11T01:18:29.67911+00:00', '2026-08-14T07:01:09.882621+00:00')
 ON CONFLICT (id) DO NOTHING;
 
 COMMIT;
