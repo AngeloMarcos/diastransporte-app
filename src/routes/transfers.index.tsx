@@ -208,6 +208,9 @@ function Transfers() {
           <p className="text-sm text-muted-foreground">{lista.length} trechos disponíveis</p>
         </div>
 
+        {/* Título só para leitor de tela: os cards usam h3, e sem um h2 antes
+            a página pulava do h1 direto para h3 (Lighthouse "heading-order"). */}
+        <h2 className="sr-only">Trechos disponíveis</h2>
         {lista.length ? (
           <div className="mt-8 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
             {lista.map((r) => (
