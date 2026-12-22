@@ -32,7 +32,8 @@ const CAPACIDADE_PADRAO: Record<CategoriaNome, number> = { Pequeno: 4, Grande: 8
 export async function criarPedidoDespacho(
   sql: SqlClient,
   agendamento: AgendamentoRow,
-  usuario: UsuarioServidor,
+  /** null = reserva de visitante, sem conta (P1 item 6). */
+  usuario: Pick<UsuarioServidor, "nome"> | null,
 ): Promise<void> {
   const linhas = await sql<RotaResumo[]>`
     SELECT origem, destino FROM public.rotas WHERE id = ${agendamento.rota_id}
@@ -88,7 +89,7 @@ export async function criarPedidoDespacho(
          categoria_veiculo_id)
       VALUES (${codigoReservaCanal}, ${canal.id}, ${cidadeAtendimento},
               ${combinarDataHora(agendamento.data_viagem, agendamento.hora)}, ${direcao},
-              ${agendamento.contato_nome ?? usuario.nome}, ${agendamento.contato_telefone},
+              ${agendamento.contato_nome ?? usuario?.nome ?? "Cliente do site"}, ${agendamento.contato_telefone},
               ${agendamento.embarque_local ?? rota.origem}, ${rota.destino}, ${categoria.id})
       ON CONFLICT (codigo_reserva_canal) WHERE codigo_reserva_canal IS NOT NULL AND codigo_reserva_canal <> ''
       DO NOTHING

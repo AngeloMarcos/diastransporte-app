@@ -15,30 +15,20 @@ import { LEAD_STATUS, mensagemAvisoLead, novoLeadSchema, type LeadRow } from "@/
 const LIMITE_POR_IP_HORA = 5;
 const LIMITE_GLOBAL_HORA = 60;
 
-/** IP de quem chamou, só pra limitar abuso. Atrás do proxy (Caddy) vem em
- * x-forwarded-for; no staging direto na porta o cabeçalho pode faltar. */
-function ipDoPedido(): string {
-  const xff = getRequestHeader("x-forwarded-for");
-  const primeiro = xff?.split(",")[0]?.trim();
-  return primeiro || getRequestHeader("x-real-ip") || "desconhecido";
-}
-
 export const vpsCriarLead = createServerFn({ method: "POST" })
   .inputValidator((data) => novoLeadSchema.parse(data))
   .handler(async ({ data }): Promise<{ ok: true }> => {
     // Robô que preencheu a isca: finge sucesso e descarta.
     if (data.website) return { ok: true };
 
-    const [{ sql }, { createHmac }] = await Promise.all([
+    const [{ sql }, { hashDoIpDoPedido }] = await Promise.all([
       import("./db.server"),
-      import("node:crypto"),
+      import("./ip.server"),
     ]);
     const db = sql();
     // HMAC com o segredo do app: o hash não dá pra reverter em IP por força
     // bruta (o espaço de IPv4 é pequeno demais pra um hash simples).
-    const ipHash = createHmac("sha256", process.env["SESSION_SECRET"] ?? "")
-      .update(ipDoPedido())
-      .digest("hex");
+    const ipHash = hashDoIpDoPedido();
 
     const [uso] = await db<{ do_ip: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE ip_hash = ${ipHash})::int AS do_ip, count(*)::int AS total

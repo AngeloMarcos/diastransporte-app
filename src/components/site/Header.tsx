@@ -1,6 +1,6 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { Car, LayoutDashboard, LogIn, LogOut, Phone, UserRound } from "lucide-react";
+import { Car, LayoutDashboard, LogIn, LogOut, Phone, ShoppingBag, UserRound } from "lucide-react";
 
 import logo from "@/assets/logo-96.webp";
 import { EMPRESA } from "@/data/rotas";
@@ -8,6 +8,7 @@ import { whatsappLink } from "@/lib/whatsapp";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { encerrarSessaoAtual, useAuth } from "@/hooks/useAuth";
+import { useCarrinho } from "@/lib/carrinho";
 
 const links = [
   { to: "/transfers", label: "Transfers" },
@@ -17,6 +18,7 @@ const links = [
 
 export function Header() {
   const { user, isAdmin, isMotorista, carregando } = useAuth();
+  const { itens: itensCarrinho } = useCarrinho();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
@@ -61,6 +63,31 @@ export function Header() {
               {l.label}
             </Link>
           ))}
+
+          {/* Carrinho com contador (auditoria, P1 item 6): no celular ele
+              já fica na barra inferior; no computador não aparecia. */}
+          {!isAdmin && (
+            <Link
+              to="/carrinho"
+              aria-label={
+                itensCarrinho.length > 0
+                  ? `Carrinho, ${itensCarrinho.length} ${itensCarrinho.length === 1 ? "item" : "itens"}`
+                  : "Carrinho vazio"
+              }
+              className="relative inline-flex size-10 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              activeProps={{ className: "text-foreground" }}
+            >
+              <ShoppingBag className="size-5" />
+              {itensCarrinho.length > 0 && (
+                <span
+                  aria-hidden
+                  className="absolute -right-0.5 -top-0.5 grid min-w-5 place-items-center rounded-full bg-primary px-1 text-[11px] font-semibold leading-5 text-primary-foreground"
+                >
+                  {itensCarrinho.length}
+                </span>
+              )}
+            </Link>
+          )}
 
           {carregando ? (
             // Evita a "piscada de deslogado": até a sessão resolver, não

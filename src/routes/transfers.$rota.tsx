@@ -764,32 +764,46 @@ function RotaDetalhe() {
                 fora do ar) "Adicionar ao carrinho" só mostrava um erro. Nesse
                 caso a reserva online nem é oferecida — fica o WhatsApp, que
                 funciona sem depender do banco. */}
+            {/* Um botão principal (auditoria, P1 item 6): antes eram três do
+                mesmo peso competindo. "Reservar agora" leva ao carrinho, que
+                finaliza sem conta (só nome e WhatsApp); carrinho e WhatsApp
+                ficam como opções secundárias. */}
             {reservaOnline ? (
               <>
-                <Button className="mt-4 w-full" onClick={adicionarEContinuar}>
-                  <ShoppingBag className="size-4" /> Adicionar ao carrinho
+                <Button size="lg" className="mt-4 h-12 w-full text-base" onClick={reservarAgora}>
+                  <CalendarCheck className="size-5" /> Reservar agora
                 </Button>
-
-                <Button variant="secondary" className="mt-2 w-full" onClick={reservarAgora}>
-                  <CalendarCheck className="size-4" /> Reservar agora
-                </Button>
+                <div className="mt-2 grid grid-cols-2 gap-2">
+                  <Button variant="secondary" className="w-full" onClick={adicionarEContinuar}>
+                    <ShoppingBag className="size-4" /> + Carrinho
+                  </Button>
+                  <Button
+                    variant="outline"
+                    className="w-full border-whats/60 text-whats hover:bg-whats/10 hover:text-whats"
+                    onClick={reservarPeloWhatsapp}
+                  >
+                    <MessageCircle className="size-4" /> WhatsApp
+                  </Button>
+                </div>
               </>
             ) : (
-              <p className="mt-4 rounded-md border border-border bg-muted/40 p-3 text-xs text-muted-foreground">
-                A reserva online deste trecho está temporariamente indisponível. Você pode reservar
-                agora pelo WhatsApp com os dados acima.
-              </p>
+              <>
+                <p className="mt-4 rounded-md border border-border bg-muted/40 p-3 text-xs text-muted-foreground">
+                  A reserva online deste trecho está temporariamente indisponível. Você pode
+                  reservar agora pelo WhatsApp com os dados acima.
+                </p>
+                <Button
+                  size="lg"
+                  className="mt-2 h-12 w-full bg-whats text-base text-whats-foreground hover:bg-whats/90"
+                  onClick={reservarPeloWhatsapp}
+                >
+                  <MessageCircle className="size-5" /> Reservar pelo WhatsApp
+                </Button>
+              </>
             )}
-
-            <Button
-              className="mt-2 w-full bg-whats text-whats-foreground hover:bg-whats/90"
-              onClick={reservarPeloWhatsapp}
-            >
-              <MessageCircle className="size-4" /> Reservar pelo WhatsApp
-            </Button>
             <p className="mt-3 text-xs text-muted-foreground">
               {reservaOnline
-                ? '"Reservar agora" leva você direto ao carrinho para finalizar. '
+                ? "Sem cadastro: no próximo passo você só informa nome e WhatsApp. "
                 : ""}
               Cancelamento grátis até {EMPRESA.cancelamentoGratisHoras}h antes.
             </p>
@@ -818,9 +832,18 @@ function RotaDetalhe() {
               {preco ? formatBRL(preco) : "Sob consulta"}
             </p>
           </div>
-          <Button className="min-h-11 shrink-0" onClick={adicionarEContinuar}>
-            <ShoppingBag className="size-4" /> Adicionar
-          </Button>
+          {reservaOnline ? (
+            <Button className="min-h-11 shrink-0" onClick={reservarAgora}>
+              <CalendarCheck className="size-4" /> Reservar
+            </Button>
+          ) : (
+            <Button
+              className="min-h-11 shrink-0 bg-whats text-whats-foreground hover:bg-whats/90"
+              onClick={reservarPeloWhatsapp}
+            >
+              <MessageCircle className="size-4" /> WhatsApp
+            </Button>
+          )}
         </div>
       </div>
 

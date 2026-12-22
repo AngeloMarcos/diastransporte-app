@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { MessageCircle, ShoppingBag } from "lucide-react";
+import { CheckCircle2, MessageCircle, ShoppingBag } from "lucide-react";
 import { toast } from "sonner";
 
 import { Header } from "@/components/site/Header";
@@ -79,6 +79,9 @@ function Carrinho() {
   const [nome, setNome] = useState("");
   const [telefone, setTelefone] = useState("");
   const [enviando, setEnviando] = useState(false);
+  // Reserva de visitante concluída (P1 item 6): sem conta não há "Minhas
+  // viagens" para onde mandar, então a confirmação fica nesta página.
+  const [concluida, setConcluida] = useState<{ quantidade: number; link: string } | null>(null);
   // Trava síncrona contra duplo-envio: um clique duplo rápido (comum no
   // celular) dispara o handler duas vezes antes do estado "enviando" chegar
   // a desabilitar o botão de fato (isso só acontece no próximo render).
@@ -121,16 +124,19 @@ function Carrinho() {
 
   async function finalizar() {
     if (itens.length === 0) return;
-    if (!user) {
-      salvarRedirectPosLogin("/carrinho");
-      void navigate({ to: "/auth" });
+    if (enviandoRef.current) return;
+    // Reserva sem conta (P1 item 6): visitante finaliza só com nome e
+    // WhatsApp. O nome é o que o motorista vai procurar no embarque.
+    if (!user && nome.trim().length < 2) {
+      toast.error("Informe seu nome para finalizar a reserva.");
+      document.getElementById("nome")?.focus();
       return;
     }
-    if (enviandoRef.current) return;
     // O WhatsApp é o único canal de confirmação, cobrança e contato com o
     // motorista — sem ele a reserva não dá pra ser operacionalizada.
     if (telefone.replace(/\D/g, "").length < 10) {
       toast.error("Informe um WhatsApp válido (com DDD) para finalizar a reserva.");
+      document.getElementById("telefone")?.focus();
       return;
     }
     // O item pode ter ficado dias parado no carrinho — reconfirma que a
@@ -181,9 +187,10 @@ function Carrinho() {
           passageiros: i.passageiros,
           embarque_local: i.embarqueLocal || null,
           observacoes: i.observacoes || null,
-          contato_nome: nome || user.email || null,
+          contato_nome: nome.trim() || user?.email || null,
           contato_telefone: telefone || null,
         })),
+        { logado: Boolean(user) },
       );
       const totalOficial = gravados.reduce((s, r) => s + (r.valor ?? 0), 0);
       const divergente =
@@ -197,7 +204,12 @@ function Carrinho() {
         toast.success("Reserva registrada! Vamos confirmar pelo WhatsApp.");
       }
       window.open(destino, "_blank", "noreferrer");
-      void navigate({ to: "/minhas-viagens" });
+      if (user) {
+        void navigate({ to: "/minhas-viagens" });
+      } else {
+        setConcluida({ quantidade: gravados.length, link: destino });
+        window.scrollTo({ top: 0 });
+      }
     } catch (erro) {
       toast.error(erro instanceof Error ? erro.message : "Não foi possível finalizar.");
     } finally {
@@ -216,7 +228,38 @@ function Carrinho() {
           Valores por veículo. A confirmação final é feita pelo WhatsApp.
         </p>
 
-        {!pronto ? (
+        {concluida ? (
+          <div
+            role="status"
+            className="mt-10 rounded-lg border border-emerald-500/40 bg-emerald-500/10 p-8 text-center"
+          >
+            <CheckCircle2 className="mx-auto size-10 text-emerald-400" />
+            <p className="mt-4 font-display text-fluid-lg">
+              {concluida.quantidade === 1 ? "Reserva registrada!" : "Reservas registradas!"}
+            </p>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Vamos confirmar o carro e o horário pelo WhatsApp que você informou. Se a conversa
+              não abriu, toque no botão abaixo.
+            </p>
+            <div className="mt-6 flex flex-wrap justify-center gap-2">
+              <Button asChild className="bg-whats text-whats-foreground hover:bg-whats/90">
+                <a href={concluida.link} target="_blank" rel="noreferrer">
+                  <MessageCircle className="size-4" /> Abrir o WhatsApp
+                </a>
+              </Button>
+              <Button asChild variant="secondary">
+                <Link to="/transfers">Ver outros transfers</Link>
+              </Button>
+            </div>
+            <p className="mt-6 text-xs text-muted-foreground">
+              Quer acompanhar as próximas reservas pelo site?{" "}
+              <Link to="/auth" className="text-primary-text underline underline-offset-2">
+                Crie uma conta
+              </Link>
+              .
+            </p>
+          </div>
+        ) : !pronto ? (
           <CarrinhoSkeleton />
         ) : itens.length === 0 ? (
           <div className="mt-10 rounded-lg border border-border bg-card p-8 text-center">
@@ -239,7 +282,9 @@ function Carrinho() {
 
             <div className="mt-8 grid gap-4 sm:grid-cols-2">
               <div>
-                <Label htmlFor="nome">Seu nome</Label>
+                <Label htmlFor="nome">
+                  Seu nome {!user && <span className="text-primary-text">*</span>}
+                </Label>
                 <Input
                   id="nome"
                   name="name"
@@ -271,6 +316,19 @@ function Carrinho() {
                 />
               </div>
             </div>
+            {!user && (
+              <p className="mt-3 text-xs text-muted-foreground">
+                Não precisa criar conta: só nome e WhatsApp. Já tem cadastro?{" "}
+                <Link
+                  to="/auth"
+                  onClick={() => salvarRedirectPosLogin("/carrinho")}
+                  className="text-primary-text underline underline-offset-2"
+                >
+                  Entre
+                </Link>{" "}
+                para ver a reserva em Minhas viagens.
+              </p>
+            )}
 
             {/* Resumo em telas grandes */}
             <div className="mt-8 hidden items-center justify-between rounded-lg border border-border bg-card p-6 md:flex">
@@ -296,7 +354,7 @@ function Carrinho() {
                   </a>
                 </Button>
                 <Button disabled={enviando} onClick={() => void finalizar()}>
-                  {user ? "Finalizar reserva" : "Entrar e finalizar"}
+                  {enviando ? "Enviando…" : "Finalizar reserva"}
                 </Button>
               </div>
             </div>
@@ -305,7 +363,7 @@ function Carrinho() {
       </main>
 
       {/* Barra fixa no rodapé (mobile) — total + finalizar sempre visíveis */}
-      {pronto && itens.length > 0 ? (
+      {pronto && itens.length > 0 && !concluida ? (
         <>
           <div aria-hidden className="h-24 md:hidden" />
           <div className="fixed inset-x-0 bottom-[calc(4.25rem+var(--safe-bottom))] z-40 border-t border-border bg-background/95 px-4 py-3 backdrop-blur md:hidden">
@@ -344,7 +402,7 @@ function Carrinho() {
                   disabled={enviando}
                   onClick={() => void finalizar()}
                 >
-                  {user ? "Finalizar reserva" : "Entrar e finalizar"}
+                  {enviando ? "Enviando…" : "Finalizar reserva"}
                 </Button>
               </div>
             </div>

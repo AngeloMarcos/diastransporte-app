@@ -145,7 +145,13 @@ export async function cancelarMinhaViagem(id: string): Promise<void> {
   await vpsCancelarMinhaViagem({ data: { id } });
 }
 
-export async function criarReservas(itens: NovaReserva[]): Promise<AgendamentoRow[]> {
+/** `logado: false` = reserva de visitante, só com nome e WhatsApp (P1 item 6);
+ * sem conta não há "Minhas viagens" para checar duplicata aqui — o banco
+ * recusa a repetida pelo WhatsApp (migration 0019). */
+export async function criarReservas(
+  itens: NovaReserva[],
+  { logado }: { logado: boolean },
+): Promise<AgendamentoRow[]> {
   // Reforço no lado do servidor (não confiar só na validação do formulário):
   // sem WhatsApp válido a reserva não pode ser operacionalizada — ninguém
   // consegue avisar o cliente sobre o carro.
@@ -172,7 +178,7 @@ export async function criarReservas(itens: NovaReserva[]): Promise<AgendamentoRo
   // Trava contra reserva duplicada: mesma rota, data, horário e carro, ainda
   // ativa. Cobre tanto duplo-clique quanto reenviar o checkout depois de uma
   // resposta que falhou sem o cliente perceber que já tinha sido criada.
-  const existentes = await listarMinhasViagens();
+  const existentes = logado ? await listarMinhasViagens() : [];
   for (const item of itens) {
     const duplicada = existentes.find(
       (a) =>

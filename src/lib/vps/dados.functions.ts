@@ -34,12 +34,16 @@ import { senhaForte, SENHA_REGRA_TEXTO } from "@/lib/senha";
 import { transicaoValidaAgendamento, type StatusAgendamento } from "@/lib/status";
 
 async function contexto() {
-  const [{ lerCookieSessao, exigirUsuario, exigirAdmin, exigirMotorista }, { sql }] =
-    await Promise.all([import("./auth.server"), import("./db.server")]);
+  const [
+    { lerCookieSessao, exigirUsuario, exigirAdmin, exigirMotorista, usuarioDaSessao },
+    { sql },
+  ] = await Promise.all([import("./auth.server"), import("./db.server")]);
   const token = lerCookieSessao(getRequestHeader("cookie") ?? null);
   return {
     sql: sql(),
     usuario: () => exigirUsuario(token),
+    /** Usuário logado, ou null para visitante (rotas públicas). */
+    usuarioOpcional: () => usuarioDaSessao(token),
     admin: () => exigirAdmin(token),
     motorista: () => exigirMotorista(token),
     // Trilha de auditoria (migration 0012) — chamar DEPOIS da escrita, com o
@@ -329,7 +333,35 @@ export const vpsCriarReservas = createServerFn({ method: "POST" })
   .inputValidator((data) => z.object({ itens: z.array(reserva).min(1).max(20) }).parse(data))
   .handler(async ({ data }): Promise<AgendamentoRow[]> => {
     const ctx = await contexto();
-    const usuario = await ctx.usuario();
+    // Com sessão, a reserva fica na conta. Sem sessão (P1 item 6), entra como
+    // visitante: user_id NULL, nome e WhatsApp obrigatórios e limite por IP.
+    const usuario = await ctx.usuarioOpcional();
+    let ipHash: string | null = null;
+    if (!usuario) {
+      if (data.itens.some((i) => (i.contato_nome ?? "").trim().length < 2)) {
+        throw new Error("Informe seu nome para finalizar a reserva.");
+      }
+      const { hashDoIpDoPedido } = await import("./ip.server");
+      ipHash = hashDoIpDoPedido();
+      const [uso] = await ctx.sql<{ do_ip: number; total: number }[]>`
+        SELECT count(*) FILTER (WHERE ip_hash = ${ipHash})::int AS do_ip, count(*)::int AS total
+          FROM public.agendamentos
+         WHERE user_id IS NULL AND created_at > now() - interval '1 hour'
+      `;
+      const novos = data.itens.length;
+      if (
+        uso &&
+        (uso.do_ip + novos > LIMITE_VISITANTE_POR_IP_HORA ||
+          uso.total + novos > LIMITE_VISITANTE_GLOBAL_HORA)
+      ) {
+        console.warn(
+          JSON.stringify({ tipo: "reserva_visitante_limite", do_ip: uso.do_ip, total: uso.total }),
+        );
+        throw new Error(
+          "Recebemos muitas reservas seguidas. Tente de novo mais tarde ou fale com a gente pelo WhatsApp.",
+        );
+      }
+    }
     // Transação: ou todos os itens do carrinho viram agendamento, ou nenhum.
     // Sem isso, uma falha no meio do laço (ex.: uma rota foi desativada entre
     // um item e outro) deixava reservas parciais gravadas — e como o cliente
@@ -344,11 +376,11 @@ export const vpsCriarReservas = createServerFn({ method: "POST" })
           const linhas = await sql<AgendamentoRow[]>`
           INSERT INTO public.agendamentos
             (user_id, rota_id, trecho, data_viagem, hora, periodo, carro, passageiros,
-             embarque_local, observacoes, contato_nome, contato_telefone)
-          VALUES (${usuario.id}, ${item.rota_id}, ${item.trecho}, ${item.data_viagem},
+             embarque_local, observacoes, contato_nome, contato_telefone, ip_hash)
+          VALUES (${usuario?.id ?? null}, ${item.rota_id}, ${item.trecho}, ${item.data_viagem},
                   ${item.hora}, ${item.periodo}, ${item.carro}, ${item.passageiros},
-                  ${item.embarque_local}, ${item.observacoes}, ${item.contato_nome},
-                  ${item.contato_telefone})
+                  ${item.embarque_local}, ${item.observacoes},
+                  ${item.contato_nome?.trim() || null}, ${item.contato_telefone}, ${ipHash})
           RETURNING *
         `;
           if (linhas[0]) linhasCriadas.push(linhas[0]);
@@ -359,7 +391,9 @@ export const vpsCriarReservas = createServerFn({ method: "POST" })
         // ux_agendamentos_sem_duplicata (migration 0018): a mesma reserva ativa já existe.
         if (erro instanceof Error && "code" in erro && erro.code === "23505") {
           throw new Error(
-            "Você já tem uma reserva para esse trecho, data, horário e carro — confira em Minhas viagens.",
+            usuario
+              ? "Você já tem uma reserva para esse trecho, data, horário e carro — confira em Minhas viagens."
+              : "Já existe uma reserva com esse WhatsApp para esse trecho, data, horário e carro. Fale com a gente pelo WhatsApp se precisar mudar algo.",
           );
         }
         throw erro;
@@ -382,6 +416,12 @@ export const vpsCriarReservas = createServerFn({ method: "POST" })
 
     return criados;
   });
+
+/** Reserva sem conta (P1 item 6): limite por aparelho e no site todo, por
+ * hora, contando itens do carrinho. Uma família reserva ida e volta, talvez
+ * mais um trecho; passou disso é robô ou erro. */
+const LIMITE_VISITANTE_POR_IP_HORA = 10;
+const LIMITE_VISITANTE_GLOBAL_HORA = 100;
 
 // Aviso não-bloqueante de possível conflito de agenda (mesmo carro, mesma
 // data, já reservado por outra pessoa) — ver disponibilidade.functions.ts
