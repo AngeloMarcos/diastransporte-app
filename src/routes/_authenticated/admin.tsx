@@ -167,6 +167,14 @@ import {
 import type { PedidoImportRow } from "@/lib/vps/dados-despacho.functions";
 import { encerrarSessaoAtual, useAuth } from "@/hooks/useAuth";
 import { cn } from "@/lib/utils";
+import {
+  filtrarPorPeriodo,
+  PERIODOS_PAINEL,
+  resumirPeriodo,
+  serieDiaria,
+  type PeriodoPainel,
+} from "@/lib/painel-kpis";
+import { GraficoReservasDia, SeletorPeriodo } from "@/components/admin/GraficoReservasDia";
 import logo from "@/assets/logo-96.webp";
 import { EMPRESA, formatBRL } from "@/data/rotas";
 import {
@@ -715,6 +723,10 @@ function AdminVisaoGeral({ onIrPara }: { onIrPara: (aba: (typeof abas)[number]["
     queryFn: () => listarCanaisVenda(),
   });
 
+  // Filtro de período dos KPIs (auditoria, item 10). Conta pela data em que
+  // a reserva chegou; "Rotas ativas" não depende de período.
+  const [periodo, setPeriodo] = useState<PeriodoPainel>("30d");
+
   if (carregandoAgendamentos || carregandoRotas) {
     return <p className="text-sm text-muted-foreground">Carregando painel…</p>;
   }
@@ -722,9 +734,10 @@ function AdminVisaoGeral({ onIrPara }: { onIrPara: (aba: (typeof abas)[number]["
   const lista = agendamentos ?? [];
   const rotasLista = rotas ?? [];
   const contagem = contarStatus(lista);
-  const receitaConfirmada = lista
-    .filter((a) => a.status === "confirmado" || a.status === "concluido")
-    .reduce((soma, a) => soma + (a.valor ?? 0), 0);
+  const resumo = resumirPeriodo(filtrarPorPeriodo(lista, periodo));
+  const serie = serieDiaria(lista, periodo);
+  const rotuloPeriodo = PERIODOS_PAINEL.find((p) => p.id === periodo)?.label ?? "";
+  const reservasNoGrafico = serie.reduce((soma, p) => soma + p.reservas, 0);
   const rotasAtivas = rotasLista.filter((r) => r.ativo).length;
   const recentes = lista.slice(0, 5);
 
@@ -859,32 +872,62 @@ function AdminVisaoGeral({ onIrPara }: { onIrPara: (aba: (typeof abas)[number]["
         </div>
       )}
 
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        <StatCard
-          label="Agendamentos"
-          value={String(lista.length)}
-          hint={`${contagem["pendente"] ?? 0} pendente(s)`}
-          icon={CalendarCheck}
-        />
-        <StatCard
-          label="Receita confirmada"
-          value={formatBRL(receitaConfirmada)}
-          hint="Confirmados + concluídos"
-          icon={Wallet}
-        />
-        <StatCard
-          label="Rotas ativas"
-          value={`${rotasAtivas} / ${rotasLista.length}`}
-          hint="Visíveis no site"
-          icon={RouteIcon}
-        />
-        <StatCard
-          label="Cancelamentos"
-          value={String(contagem["cancelado"] ?? 0)}
-          hint="Do total de agendamentos"
-          icon={Ban}
-        />
-      </div>
+      <section aria-labelledby="titulo-numeros" className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 id="titulo-numeros" className="font-display text-lg">
+              Números do período
+            </h2>
+            <p className="text-xs text-muted-foreground">
+              Reservas do site recebidas em: {rotuloPeriodo.toLowerCase()}
+            </p>
+          </div>
+          <SeletorPeriodo valor={periodo} onChange={setPeriodo} />
+        </div>
+
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+          <StatCard
+            label="Agendamentos"
+            value={String(resumo.total)}
+            hint={`${resumo.pendentes} pendente(s)`}
+            icon={CalendarCheck}
+          />
+          <StatCard
+            label="Receita confirmada"
+            value={formatBRL(resumo.receitaConfirmada)}
+            hint="Confirmados + concluídos"
+            icon={Wallet}
+          />
+          <StatCard
+            label="Rotas ativas"
+            value={`${rotasAtivas} / ${rotasLista.length}`}
+            hint="Visíveis no site (não depende do período)"
+            icon={RouteIcon}
+          />
+          <StatCard
+            label="Cancelamentos"
+            value={String(resumo.cancelados)}
+            hint={
+              resumo.total > 0
+                ? `${Math.round((resumo.cancelados / resumo.total) * 100)}% das reservas do período`
+                : "Nenhuma reserva no período"
+            }
+            icon={Ban}
+          />
+        </div>
+
+        <div className="rounded-lg border border-border bg-card p-5">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h3 className="font-display text-base">Reservas recebidas por dia</h3>
+            <p className="text-xs text-muted-foreground">
+              {reservasNoGrafico} nos últimos {serie.length} dias
+            </p>
+          </div>
+          <div className="mt-6">
+            <GraficoReservasDia serie={serie} />
+          </div>
+        </div>
+      </section>
 
       <div className="rounded-lg border border-border bg-card p-5">
         <div className="flex items-center justify-between gap-3">
