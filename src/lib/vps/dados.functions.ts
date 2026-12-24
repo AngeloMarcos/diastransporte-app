@@ -56,7 +56,7 @@ async function contexto() {
 }
 
 const COLUNAS_ROTA = `id, slug, origem, destino, ida_e_volta, duracao, distancia,
-  preco_pequeno, preco_grande, preco_pequeno_noite, preco_grande_noite, destaque,
+  preco_pequeno, preco_grande, preco_pequeno_noite, preco_grande_noite, preco_promocao, destaque,
   popularidade, resumo, descricao, embarque, foto, galeria, ativo, updated_at`;
 
 // ------------------------------------------------------------------ rotas
@@ -132,6 +132,7 @@ const CAMPOS_ROTA_AUDITADOS = [
   "preco_grande",
   "preco_pequeno_noite",
   "preco_grande_noite",
+  "preco_promocao",
   "destaque",
   "resumo",
   "descricao",
@@ -155,6 +156,8 @@ const rotaEditada = z
     preco_grande: z.number().int().min(0).nullable(),
     preco_pequeno_noite: z.number().int().min(0).nullable(),
     preco_grande_noite: z.number().int().min(0).nullable(),
+    /** Só reserva do site, carro pequeno de dia; NULL = sem promoção. */
+    preco_promocao: z.number().int().min(1).nullable(),
     destaque: z.string().max(120).nullable(),
     resumo: z.string().max(2000),
     descricao: z.string().max(8000),
@@ -201,6 +204,7 @@ export const vpsSalvarRota = createServerFn({ method: "POST" })
         preco_grande = ${data.preco_grande},
         preco_pequeno_noite = ${data.preco_pequeno_noite},
         preco_grande_noite = ${data.preco_grande_noite},
+        preco_promocao = ${data.preco_promocao},
         destaque = ${data.destaque},
         resumo = ${data.resumo},
         descricao = ${data.descricao},

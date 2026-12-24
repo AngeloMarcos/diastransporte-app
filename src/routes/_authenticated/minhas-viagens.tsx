@@ -14,6 +14,7 @@ import { cancelarMinhaViagem, listarMinhasViagens } from "@/lib/dados";
 import { STATUS_ATIVOS } from "@/lib/status";
 import { whatsappLink } from "@/lib/whatsapp";
 import type { AgendamentoRow } from "@/lib/dados-tipos";
+import { formatarData } from "@/lib/formatar-data";
 
 export const Route = createFileRoute("/_authenticated/minhas-viagens")({
   head: () => ({
@@ -151,7 +152,8 @@ function ViagemCard({
       </div>
       <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-xs text-muted-foreground">
         <span className="inline-flex items-center gap-1">
-          <CalendarDays className="size-3.5" /> {a.data_viagem ?? "data a combinar"}
+          <CalendarDays className="size-3.5" />{" "}
+          {a.data_viagem ? formatarData(a.data_viagem) : "data a combinar"}
           {a.hora ? ` · ${a.hora}` : ""}
         </span>
         <span className="inline-flex items-center gap-1">

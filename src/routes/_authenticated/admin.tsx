@@ -202,6 +202,7 @@ import type {
 } from "@/lib/dados-tipos";
 import { transicoesPermitidas, type PedidoStatus } from "@/lib/pedidos-transicoes";
 import { PEDIDO_STATUS_META, PEDIDO_STATUS_OPTIONS, formatarDataHora } from "@/lib/pedidos-status";
+import { formatarData } from "@/lib/formatar-data";
 import { comTempoLimite, mensagemAmigavel } from "@/lib/tempo-limite";
 import { faltandoParaPublicarRota, faltandoParaPublicarVeiculo } from "@/lib/publicacao";
 import { linkWhatsappConvite, mensagemConviteMotorista, montarLinkConvite } from "@/lib/convite";
@@ -373,7 +374,7 @@ function AdminPage() {
       if (novos.length) {
         tocarAlerta();
         for (const a of novos) {
-          const detalhe = `${a.contato_nome ?? "Sem nome"} · ${a.data_viagem ?? "data a combinar"}`;
+          const detalhe = `${a.contato_nome ?? "Sem nome"} · ${a.data_viagem ? formatarData(a.data_viagem) : "data a combinar"}`;
           toast.message(`Nova solicitação: ${a.trecho}`, { description: detalhe });
           notificarNovaSolicitacao(`Nova solicitação: ${a.trecho}`, detalhe);
         }
@@ -1550,6 +1551,14 @@ function RotaEditor({ rota }: { rota: RotaRow }) {
               label="Preço grande (noite)"
               value={form.preco_grande_noite}
               onChange={(v) => setForm({ ...form, preco_grande_noite: v })}
+            />
+            {/* Migração 0021: promoção só do site. O banco cobra este valor na
+                reserva (carro pequeno, de dia) e a rota entra no banner da
+                home. Corrida lançada no painel continua com a tabela normal. */}
+            <CampoNumero
+              label="Promoção no site (pequeno, dia)"
+              value={form.preco_promocao ?? null}
+              onChange={(v) => setForm({ ...form, preco_promocao: v ? v : null })}
             />
             <Campo
               label="Selo de destaque"
@@ -5572,7 +5581,7 @@ function AdminAgendamentos() {
                       )}
                     </div>
                     <p className="mt-1 text-xs text-muted-foreground">
-                      {a.data_viagem ?? "data a combinar"}
+                      {a.data_viagem ? formatarData(a.data_viagem) : "data a combinar"}
                       {a.hora ? ` · ${a.hora}` : ""} · carro {a.carro} · {a.periodo} ·{" "}
                       {a.passageiros} passageiro(s)
                       {a.valor ? ` · ${formatBRL(a.valor)}` : ""}

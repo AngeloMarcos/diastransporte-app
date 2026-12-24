@@ -61,6 +61,9 @@ export type Rota = {
   precoGrande: number | null;
   precoPequenoNoite?: number;
   precoGrandeNoite?: number | null;
+  /** Promoção só no site: carro pequeno, de dia. O banco cobra este valor na
+   * reserva (trigger, migração 0021) e a rota aparece no banner da home. */
+  precoPromocao?: number;
   destaque?: string;
   popularidade: number;
   resumo: string;
@@ -81,6 +84,7 @@ export const rotas: Rota[] = [
     duracao: "≈ 4h",
     distancia: "260 km",
     precoPequeno: 650,
+    precoPromocao: 580,
     precoGrande: 900,
     precoPequenoNoite: 650,
     precoGrandeNoite: 950,
@@ -107,6 +111,7 @@ export const rotas: Rota[] = [
     duracao: "≈ 4h30",
     distancia: "230 km",
     precoPequeno: 700,
+    precoPromocao: 630,
     precoGrande: 1050,
     destaque: "Entrada tranquila dos Lençóis",
     popularidade: 78,
@@ -269,7 +274,9 @@ export function precoFinal(
   periodo: "dia" | "noite",
 ): number | null {
   if (carro === "pequeno") {
-    return periodo === "noite" ? (rota.precoPequenoNoite ?? rota.precoPequeno) : rota.precoPequeno;
+    return periodo === "noite"
+      ? (rota.precoPequenoNoite ?? rota.precoPequeno)
+      : (rota.precoPromocao ?? rota.precoPequeno);
   }
   return periodo === "noite" ? (rota.precoGrandeNoite ?? rota.precoGrande) : rota.precoGrande;
 }

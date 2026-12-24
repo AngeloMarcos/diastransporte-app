@@ -15,6 +15,17 @@ export function sql() {
       connect_timeout: 10,
       // Postgres em rede interna do Docker não usa TLS; use ?sslmode=require na URL quando precisar.
       onnotice: () => {},
+      // Coluna "date" (OID 1082) chega como texto "AAAA-MM-DD". Sem isto o
+      // driver devolve Date: a tela "Minhas viagens" quebrava ao renderizar o
+      // objeto e o pedido criado pela reserva ficava com a hora de "agora".
+      types: {
+        dataSemHora: {
+          to: 1082,
+          from: [1082],
+          serialize: (x: string) => x,
+          parse: (x: string) => x,
+        },
+      },
     });
   }
   return _sql;

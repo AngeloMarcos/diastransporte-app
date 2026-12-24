@@ -71,7 +71,7 @@ export const Route = createFileRoute("/transfers/$rota")({
     }
     const { rota, origem } = loaderData;
     const titulo = `Transfer ${rota.origem} → ${rota.destino} — Dias Transporte`;
-    const desc = `${rota.resumo} A partir de ${formatBRL(rota.precoPequeno)} por veículo. Reserve pelo WhatsApp.`;
+    const desc = `${rota.resumo} A partir de ${formatBRL(rota.precoPromocao ?? rota.precoPequeno)} por veículo. Reserve pelo WhatsApp.`;
     return {
       meta: [
         { title: titulo },
@@ -384,7 +384,7 @@ function RotaDetalhe() {
       <div className="mx-auto grid max-w-6xl gap-10 px-4 py-8 lg:grid-cols-[1fr_360px]">
         <div>
           <h1 className="font-display text-fluid-2xl leading-tight">
-            {rota.origem} <span className="text-primary">→</span> {rota.destino}
+            {rota.origem} <span className="text-foreground/70">→</span> {rota.destino}
           </h1>
           <p className="mt-3 text-sm text-muted-foreground">{rota.resumo}</p>
 
@@ -436,21 +436,19 @@ function RotaDetalhe() {
 
           <div className="mt-6 grid gap-4 sm:grid-cols-3">
             <div className="rounded-lg border border-border bg-card p-4">
-              <p className="text-[11px] uppercase tracking-widest text-muted-foreground">Duração</p>
+              <p className="text-xs uppercase tracking-widest text-muted-foreground">Duração</p>
               <p className="mt-1 inline-flex items-center gap-2 text-sm">
                 <Clock className="size-4 text-primary" /> {rota.duracao}
               </p>
             </div>
             <div className="rounded-lg border border-border bg-card p-4">
-              <p className="text-[11px] uppercase tracking-widest text-muted-foreground">
-                Distância
-              </p>
+              <p className="text-xs uppercase tracking-widest text-muted-foreground">Distância</p>
               <p className="mt-1 inline-flex items-center gap-2 text-sm">
                 <MapPin className="size-4 text-primary" /> {rota.distancia}
               </p>
             </div>
             <div className="rounded-lg border border-border bg-card p-4">
-              <p className="text-[11px] uppercase tracking-widest text-muted-foreground">Saídas</p>
+              <p className="text-xs uppercase tracking-widest text-muted-foreground">Saídas</p>
               <p className="mt-1 text-sm">Horário livre, definido por você</p>
             </div>
           </div>
@@ -471,7 +469,21 @@ function RotaDetalhe() {
               <tbody>
                 <tr className="border-t border-border">
                   <td className="px-4 py-3">Dia</td>
-                  <td className="px-4 py-3">{formatBRL(rota.precoPequeno)}</td>
+                  <td className="px-4 py-3">
+                    {rota.precoPromocao !== undefined ? (
+                      <>
+                        <s className="mr-1.5 text-muted-foreground">
+                          {formatBRL(rota.precoPequeno)}
+                        </s>
+                        <strong className="text-primary-text">
+                          {formatBRL(rota.precoPromocao)}
+                        </strong>{" "}
+                        <span className="text-xs text-muted-foreground">promoção no site</span>
+                      </>
+                    ) : (
+                      formatBRL(rota.precoPequeno)
+                    )}
+                  </td>
                   <td className="px-4 py-3">
                     {rota.precoGrande ? formatBRL(rota.precoGrande) : "Sob consulta"}
                   </td>
@@ -545,9 +557,7 @@ function RotaDetalhe() {
             direita) a partir do breakpoint onde o grid de 2 colunas entra. */}
         <aside className="order-first lg:order-none lg:sticky lg:top-24 lg:h-fit">
           <div className="rounded-lg border border-border bg-card p-6">
-            <p className="text-[11px] uppercase tracking-widest text-muted-foreground">
-              Valor total
-            </p>
+            <p className="text-xs uppercase tracking-widest text-muted-foreground">Valor total</p>
             <p className="mt-1 font-display text-4xl">
               {preco ? formatBRL(preco) : "Sob consulta"}
             </p>
@@ -829,7 +839,7 @@ function RotaDetalhe() {
       <div className="fixed inset-x-0 bottom-[calc(4.25rem+var(--safe-bottom))] z-40 border-t border-border bg-background/95 px-4 py-3 backdrop-blur md:hidden">
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
           <div className="min-w-0">
-            <p className="text-[11px] uppercase tracking-widest text-muted-foreground">
+            <p className="text-xs uppercase tracking-widest text-muted-foreground">
               Total por veículo
             </p>
             <p className="truncate font-display text-fluid-lg">

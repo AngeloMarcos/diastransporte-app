@@ -83,7 +83,7 @@ export function dadosEstruturadosEmpresa(origem: string, imagem?: string) {
 /** JSON-LD de um transfer: o serviço e o preço "a partir de" (por veículo). */
 export function dadosEstruturadosServico(
   origem: string,
-  rota: Pick<Rota, "slug" | "origem" | "destino" | "resumo" | "precoPequeno">,
+  rota: Pick<Rota, "slug" | "origem" | "destino" | "resumo" | "precoPequeno" | "precoPromocao">,
 ) {
   return {
     "@context": "https://schema.org",
@@ -97,11 +97,11 @@ export function dadosEstruturadosServico(
     offers: {
       "@type": "Offer",
       priceCurrency: "BRL",
-      price: rota.precoPequeno,
+      price: rota.precoPromocao ?? rota.precoPequeno,
       priceSpecification: {
         "@type": "UnitPriceSpecification",
         priceCurrency: "BRL",
-        price: rota.precoPequeno,
+        price: rota.precoPromocao ?? rota.precoPequeno,
         unitText: "por veículo",
       },
       availability: "https://schema.org/InStock",

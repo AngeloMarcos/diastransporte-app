@@ -336,7 +336,7 @@ function Carrinho() {
             {/* Resumo em telas grandes */}
             <div className="mt-8 hidden items-center justify-between rounded-lg border border-border bg-card p-6 md:flex">
               <div>
-                <p className="text-[11px] uppercase tracking-widest text-muted-foreground">Total</p>
+                <p className="text-xs uppercase tracking-widest text-muted-foreground">Total</p>
                 <p className="font-display text-3xl">{total ? formatBRL(total) : "Sob consulta"}</p>
                 <p className="text-xs text-muted-foreground">
                   {itens.length} {itens.length === 1 ? "transfer" : "transfers"}
@@ -372,12 +372,12 @@ function Carrinho() {
           <div className="fixed inset-x-0 bottom-[calc(4.25rem+var(--safe-bottom))] z-40 border-t border-border bg-background/95 px-4 py-3 backdrop-blur md:hidden">
             <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
               <div className="min-w-0">
-                <p className="text-[11px] uppercase tracking-widest text-muted-foreground">Total</p>
+                <p className="text-xs uppercase tracking-widest text-muted-foreground">Total</p>
                 <p className="truncate font-display text-2xl">
                   {total ? formatBRL(total) : "Sob consulta"}
                 </p>
                 {semPreco && (
-                  <p className="truncate text-[11px] text-amber-400">
+                  <p className="truncate text-xs text-amber-400">
                     {itens.filter((i) => i.valor === null).length}{" "}
                     {itens.filter((i) => i.valor === null).length === 1 ? "item" : "itens"} sob
                     consulta

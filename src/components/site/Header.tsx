@@ -1,12 +1,29 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { Car, LayoutDashboard, LogIn, LogOut, Phone, ShoppingBag, UserRound } from "lucide-react";
+import {
+  Car,
+  LayoutDashboard,
+  LogIn,
+  LogOut,
+  Menu,
+  MessageCircle,
+  ShoppingBag,
+  UserRound,
+} from "lucide-react";
 
 import logo from "@/assets/logo-96.webp";
 import { EMPRESA } from "@/data/rotas";
 import { whatsappLink } from "@/lib/whatsapp";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Sheet,
+  SheetClose,
+  SheetContent,
+  SheetDescription,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
 import { encerrarSessaoAtual, useAuth } from "@/hooks/useAuth";
 import { useCarrinho } from "@/lib/carrinho";
 
@@ -46,7 +63,7 @@ export function Header() {
             <span className="block truncate font-display text-base tracking-wide">
               {EMPRESA.nome}
             </span>
-            <span className="block truncate text-[11px] uppercase tracking-[0.18em] text-muted-foreground">
+            <span className="block truncate text-xs uppercase tracking-[0.12em] text-muted-foreground">
               {EMPRESA.base}
             </span>
           </span>
@@ -145,7 +162,7 @@ export function Header() {
                 target="_blank"
                 rel="noreferrer"
               >
-                <Phone className="size-4" /> WhatsApp
+                <MessageCircle className="size-4" /> WhatsApp
               </a>
             </Button>
           )}
@@ -156,36 +173,89 @@ export function Header() {
             revisando UX: antes disso, quem era as duas coisas nunca tinha
             um atalho de 1 toque pra "Minhas corridas" no celular, já que
             "isAdmin" sempre ganhava sozinho aqui. */}
-        {isAdmin ? (
-          <div className="flex shrink-0 items-center gap-2 md:hidden">
+        <div className="flex shrink-0 items-center gap-2 md:hidden">
+          <MenuCelular logado={!!user && !isAdmin} />
+          {isAdmin ? (
+            <div className="flex shrink-0 items-center gap-2 md:hidden">
+              <Link
+                to="/admin"
+                aria-label="Voltar ao painel"
+                className="inline-grid size-11 shrink-0 place-items-center rounded-sm border border-border text-primary"
+              >
+                <LayoutDashboard className="size-5" />
+              </Link>
+            </div>
+          ) : isMotorista ? (
             <Link
-              to="/admin"
-              aria-label="Voltar ao painel"
-              className="inline-grid size-11 shrink-0 place-items-center rounded-sm border border-border text-primary"
+              to="/motorista"
+              aria-label="Minhas corridas"
+              className="inline-grid size-11 shrink-0 place-items-center rounded-sm border border-border text-primary md:hidden"
             >
-              <LayoutDashboard className="size-5" />
+              <Car className="size-5" />
             </Link>
-          </div>
-        ) : isMotorista ? (
-          <Link
-            to="/motorista"
-            aria-label="Minhas corridas"
-            className="inline-grid size-11 shrink-0 place-items-center rounded-sm border border-border text-primary md:hidden"
-          >
-            <Car className="size-5" />
-          </Link>
-        ) : (
-          <a
-            href={whatsappLink("Olá! Quero informações sobre transfer.")}
-            target="_blank"
-            rel="noreferrer"
-            aria-label="Falar no WhatsApp"
-            className="inline-grid size-11 shrink-0 place-items-center rounded-sm bg-whats text-whats-foreground md:hidden"
-          >
-            <Phone className="size-5" />
-          </a>
-        )}
+          ) : (
+            <a
+              href={whatsappLink("Olá! Quero informações sobre transfer.")}
+              target="_blank"
+              rel="noreferrer"
+              aria-label="Falar no WhatsApp"
+              className="inline-grid size-11 shrink-0 place-items-center rounded-sm bg-whats text-whats-foreground md:hidden"
+            >
+              <MessageCircle className="size-5" />
+            </a>
+          )}
+        </div>
       </div>
     </header>
+  );
+}
+
+const linksMenuCelular = [
+  { to: "/transfers", label: "Transfers" },
+  { to: "/frota", label: "Frota" },
+  { to: "/contato", label: "Contato" },
+  { to: "/sobre", label: "Sobre nós" },
+] as const;
+
+/** Menu do celular (sprint 4): Frota, Contato e Sobre nós só existiam no
+ * rodapé. A barra inferior continua com Início, Transfers, Carrinho e conta. */
+function MenuCelular({ logado }: { logado: boolean }) {
+  return (
+    <Sheet>
+      <SheetTrigger
+        aria-label="Abrir menu"
+        className="inline-grid size-11 shrink-0 place-items-center rounded-sm border border-border text-foreground"
+      >
+        <Menu className="size-5" />
+      </SheetTrigger>
+      <SheetContent side="right" className="w-72">
+        <SheetTitle className="font-display text-lg">Menu</SheetTitle>
+        <SheetDescription className="sr-only">Páginas do site</SheetDescription>
+        <nav aria-label="Menu" className="mt-6 flex flex-col">
+          {linksMenuCelular.map((l) => (
+            <SheetClose asChild key={l.to}>
+              <Link
+                to={l.to}
+                className="flex min-h-12 items-center border-b border-border text-base font-medium uppercase tracking-wide text-muted-foreground hover:text-foreground"
+                activeProps={{ className: "text-foreground" }}
+              >
+                {l.label}
+              </Link>
+            </SheetClose>
+          ))}
+          {logado && (
+            <SheetClose asChild>
+              <Link
+                to="/minhas-viagens"
+                className="flex min-h-12 items-center border-b border-border text-base font-medium uppercase tracking-wide text-muted-foreground hover:text-foreground"
+                activeProps={{ className: "text-foreground" }}
+              >
+                Minhas viagens
+              </Link>
+            </SheetClose>
+          )}
+        </nav>
+      </SheetContent>
+    </Sheet>
   );
 }

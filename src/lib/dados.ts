@@ -117,6 +117,7 @@ export async function salvarRota(rota: RotaRow): Promise<void> {
     preco_pequeno_noite:
       rota.preco_pequeno_noite === null ? null : Number(rota.preco_pequeno_noite),
     preco_grande_noite: rota.preco_grande_noite === null ? null : Number(rota.preco_grande_noite),
+    preco_promocao: rota.preco_promocao ? Number(rota.preco_promocao) || null : null,
     destaque: rota.destaque || null,
     resumo: rota.resumo,
     descricao: rota.descricao,

@@ -12,6 +12,8 @@ export type RotaRow = {
   preco_grande: number | null;
   preco_pequeno_noite: number | null;
   preco_grande_noite: number | null;
+  /** Promoção do site (carro pequeno, de dia). Ausente nas linhas montadas à mão. */
+  preco_promocao?: number | null;
   destaque: string | null;
   popularidade: number;
   resumo: string;
@@ -37,6 +39,7 @@ export function rowToRota(row: RotaRow): Rota {
     precoGrande: row.preco_grande,
     ...(row.preco_pequeno_noite !== null ? { precoPequenoNoite: row.preco_pequeno_noite } : {}),
     ...(row.preco_grande_noite !== null ? { precoGrandeNoite: row.preco_grande_noite } : {}),
+    ...(row.preco_promocao ? { precoPromocao: row.preco_promocao } : {}),
     ...(row.destaque ? { destaque: row.destaque } : {}),
     popularidade: row.popularidade,
     resumo: row.resumo,

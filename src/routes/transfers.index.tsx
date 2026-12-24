@@ -97,7 +97,7 @@ function Transfers() {
       .filter((r) => buscaCombina(busca, camposDeBusca(r)));
     // Ordena pelo preço do veículo que o filtro mostra no card.
     const precoDe = (r: Rota) =>
-      filtro === "grande" ? (r.precoGrande ?? r.precoPequeno) : r.precoPequeno;
+      filtro === "grande" ? (r.precoGrande ?? r.precoPequeno) : (r.precoPromocao ?? r.precoPequeno);
     const copia = [...base];
     if (ordem === "menor") copia.sort((a, b) => precoDe(a) - precoDe(b));
     else if (ordem === "maior") copia.sort((a, b) => precoDe(b) - precoDe(a));

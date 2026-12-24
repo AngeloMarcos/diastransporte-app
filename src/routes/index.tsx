@@ -92,11 +92,10 @@ const passos = [
   { n: "03", t: "Embarque tranquilo", d: "Buscamos no aeroporto ou na sua hospedagem." },
 ];
 
-// Promoção em destaque no topo da home. O valor vem da própria rota (preço do
-// carro pequeno, de dia) — o mesmo que o banco cobra na reserva —, então mudar
-// o preço no admin muda o banner junto, sem anunciar um valor e cobrar outro.
-// Trecho inativo some do banner; sem nenhum, volta o selo de tarifário.
-const PROMOCAO_SLUGS = ["sao-luis-barreirinhas", "sao-luis-santo-amaro"];
+// Promoção em destaque no topo da home: rotas com "Promoção no site" preenchida
+// no admin (migração 0021). O banco cobra esse mesmo valor na reserva do site
+// (carro pequeno, de dia), então banner e cobrança não se desencontram.
+// Sem nenhuma rota em promoção, volta o selo de tarifário.
 
 function Home() {
   const {
@@ -112,9 +111,10 @@ function Home() {
   const navigate = useNavigate();
   const [busca, setBusca] = useState("");
   const destaques = [...rotas].sort((a, b) => b.popularidade - a.popularidade).slice(0, 3);
-  const promocao = PROMOCAO_SLUGS.map((slug) => rotas.find((r) => r.slug === slug)).filter(
-    (r): r is Rota => r !== undefined,
-  );
+  const promocao = [...rotas]
+    .filter((r) => r.precoPromocao !== undefined)
+    .sort((a, b) => b.popularidade - a.popularidade)
+    .slice(0, 2);
   const filtradas = busca.trim() ? rotas.filter((r) => buscaCombina(busca, camposDeBusca(r))) : [];
 
   function buscar(e: React.FormEvent) {
@@ -153,42 +153,7 @@ function Home() {
 
         <div className="absolute inset-0 overlay-escuro" />
         <div className="relative mx-auto w-full max-w-6xl px-4 py-section">
-          {/* text-primary-text (não text-primary): achado de acessibilidade
-              — vermelho de marca em 11px falhava o contraste mínimo AA. */}
-          {promocao.length > 0 ? (
-            <div className="max-w-3xl">
-              <span className="inline-block rounded-sm bg-primary px-3 py-1 text-[11px] font-bold uppercase tracking-[0.25em] text-primary-foreground">
-                Promoção
-              </span>
-              <ul className="mt-4 grid gap-3 sm:grid-cols-2">
-                {promocao.map((r) => (
-                  <li key={r.slug}>
-                    <Link
-                      to="/transfers/$rota"
-                      params={{ rota: r.slug }}
-                      className="group flex h-full flex-col rounded-lg border border-primary/60 bg-background/85 p-4 backdrop-blur transition-colors hover:border-primary sm:p-5"
-                    >
-                      <span className="font-display text-lg leading-tight">
-                        {r.origem} <span className="text-primary">→</span> {r.destino}
-                      </span>
-                      <span className="mt-2 font-display text-4xl leading-none text-primary-text sm:text-5xl">
-                        {formatBRL(r.precoPequeno)}
-                      </span>
-                      <span className="mt-3 inline-flex items-center gap-1 text-xs text-muted-foreground">
-                        Carro pequeno · preço por veículo
-                        <ArrowRight className="size-3.5 text-primary transition-transform group-hover:translate-x-0.5" />
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : (
-            <span className="inline-block rounded-sm border border-primary/60 px-3 py-1 text-[11px] uppercase tracking-[0.25em] text-primary-text">
-              Tarifário temporada 2026
-            </span>
-          )}
-          <h1 className="mt-5 max-w-3xl font-display text-fluid-hero leading-[0.95]">
+          <h1 className="max-w-3xl font-display text-fluid-hero leading-[0.95]">
             {texto(conteudo, "home_hero", "titulo", "Do desembarque às dunas")}
           </h1>
           <p className="mt-5 max-w-xl text-base text-muted-foreground sm:text-lg">
@@ -234,6 +199,46 @@ function Home() {
               </ul>
             )}
           </form>
+          {/* Promoção depois da busca (sprint 2): no celular título e busca
+              aparecem inteiros sem rolar; os cartões vêm logo abaixo, em duas
+              colunas também em 360 px. text-primary-text no selo: vermelho de
+              marca em texto pequeno falhava o contraste AA. */}
+          {promocao.length > 0 ? (
+            <div className="mt-6 max-w-xl">
+              <span className="inline-block rounded-sm bg-primary px-2.5 py-0.5 text-xs font-bold uppercase tracking-[0.15em] text-primary-foreground">
+                Promoção
+              </span>
+              <ul className="mt-3 grid grid-cols-2 gap-2 sm:gap-3">
+                {promocao.map((r) => (
+                  <li key={r.slug}>
+                    <Link
+                      to="/transfers/$rota"
+                      params={{ rota: r.slug }}
+                      className="group flex h-full flex-col rounded-lg border border-primary/60 bg-background/85 p-3 backdrop-blur transition-colors hover:border-primary sm:p-4"
+                    >
+                      <span className="font-display text-sm leading-tight sm:text-base">
+                        {r.origem} <span className="text-foreground/70">→</span> {r.destino}
+                      </span>
+                      <s className="mt-1.5 text-xs text-muted-foreground">
+                        {formatBRL(r.precoPequeno)}
+                      </s>
+                      <span className="font-display text-2xl leading-none text-primary-text sm:text-3xl">
+                        {formatBRL(r.precoPromocao ?? r.precoPequeno)}
+                      </span>
+                      <span className="mt-2 inline-flex items-center gap-1 text-xs text-muted-foreground">
+                        Carro pequeno, de dia
+                        <ArrowRight className="size-3.5 text-primary-text transition-transform group-hover:translate-x-0.5" />
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : (
+            <span className="mt-6 inline-block rounded-sm border border-primary/60 px-3 py-1 text-xs uppercase tracking-[0.15em] text-primary-text">
+              Tarifário temporada 2026
+            </span>
+          )}
         </div>
       </section>
 

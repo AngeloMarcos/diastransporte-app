@@ -14,7 +14,10 @@ export function RotaCard({
   // Auditoria do site: com o filtro "Carro grande" o card continuava mostrando
   // o preço do carro pequeno (São Luís → Barreirinhas: R$ 650, e o grande é
   // R$ 900). Mostra o preço do veículo filtrado e diz qual é.
-  const preco = carro === "grande" ? (rota.precoGrande ?? rota.precoPequeno) : rota.precoPequeno;
+  // Promoção do site (carro pequeno, de dia): mostra o valor cheio riscado.
+  const promocao = carro !== "grande" ? rota.precoPromocao : undefined;
+  const preco =
+    carro === "grande" ? (rota.precoGrande ?? rota.precoPequeno) : (promocao ?? rota.precoPequeno);
   return (
     <article className="group flex flex-col overflow-hidden rounded-lg border border-border bg-card">
       <div className="relative aspect-[4/3] w-full overflow-hidden bg-muted">
@@ -37,11 +40,11 @@ export function RotaCard({
             distinguir isso — os dois selos usados já são dado real
             (ida_e_volta e destaque). */}
         <div className="absolute left-3 top-3 flex flex-col items-start gap-1.5">
-          <span className="rounded-sm bg-foreground px-2 py-1 text-[10px] font-bold uppercase tracking-widest text-background shadow-sm">
+          <span className="rounded-sm bg-foreground px-2 py-1 text-xs font-bold uppercase tracking-widest text-background shadow-sm">
             {rota.ida_e_volta ? "Ida e volta" : "Somente ida"}
           </span>
           {rota.destaque && (
-            <span className="rounded-sm bg-primary px-2 py-1 text-[10px] font-bold uppercase tracking-widest text-primary-foreground shadow-sm">
+            <span className="rounded-sm bg-primary px-2 py-1 text-xs font-bold uppercase tracking-widest text-primary-foreground shadow-sm">
               {rota.destaque}
             </span>
           )}
@@ -50,7 +53,7 @@ export function RotaCard({
 
       <div className="flex flex-1 flex-col p-5">
         <h3 className="font-display text-lg leading-tight text-balance break-words">
-          {rota.origem} <span className="text-primary">→</span> {rota.destino}
+          {rota.origem} <span className="text-foreground/70">→</span> {rota.destino}
         </h3>
         <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
           <span className="inline-flex items-center gap-1">
@@ -64,9 +67,12 @@ export function RotaCard({
 
         <div className="mt-5 flex items-end justify-between gap-3 border-t border-border pt-4">
           <div>
-            <span className="block text-[11px] uppercase tracking-widest text-muted-foreground">
+            <span className="block text-xs uppercase tracking-widest text-muted-foreground">
               A partir de
             </span>
+            {promocao !== undefined && (
+              <s className="mr-1.5 text-sm text-muted-foreground">{formatBRL(rota.precoPequeno)}</s>
+            )}
             <span className="font-display text-2xl">{formatBRL(preco)}</span>
             <span className="ml-1 text-xs text-muted-foreground">
               / {carro === "grande" ? "carro grande" : "veículo"}

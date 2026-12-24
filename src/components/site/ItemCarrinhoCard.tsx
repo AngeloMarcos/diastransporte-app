@@ -124,7 +124,7 @@ export function ItemCarrinhoCard({
             </Button>
           </div>
         </div>
-        <p className="mt-3 text-[11px] text-muted-foreground md:hidden">
+        <p className="mt-3 text-xs text-muted-foreground md:hidden">
           Dica: deslize o item para a esquerda para remover.
         </p>
       </div>
