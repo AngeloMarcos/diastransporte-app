@@ -9,6 +9,7 @@ import {
   CalendarCheck,
   Car,
   Check,
+  ChevronDown,
   Copy,
   FileDown,
   FileSpreadsheet,
@@ -191,7 +192,7 @@ import {
   transicoesPermitidasAgendamento,
   type StatusAgendamento,
 } from "@/lib/status";
-import { senhaForte, SENHA_REGRA_TEXTO } from "@/lib/senha";
+import { gerarSenhaProvisoria, senhaForte, SENHA_REGRA_TEXTO } from "@/lib/senha";
 import type { RotaRow } from "@/lib/rotasMap";
 import type {
   AuditoriaRow,
@@ -203,6 +204,12 @@ import type {
 import { transicoesPermitidas, type PedidoStatus } from "@/lib/pedidos-transicoes";
 import { PEDIDO_STATUS_META, PEDIDO_STATUS_OPTIONS, formatarDataHora } from "@/lib/pedidos-status";
 import { formatarData } from "@/lib/formatar-data";
+import {
+  linkWhatsappComTexto,
+  mensagemConfirmacaoReserva,
+  mensagemParaMotorista,
+  mensagemParaPassageiro,
+} from "@/lib/pedido-whatsapp";
 import { comTempoLimite, mensagemAmigavel } from "@/lib/tempo-limite";
 import { faltandoParaPublicarRota, faltandoParaPublicarVeiculo } from "@/lib/publicacao";
 import { linkWhatsappConvite, mensagemConviteMotorista, montarLinkConvite } from "@/lib/convite";
@@ -276,23 +283,26 @@ function linkWhatsappCliente(telefone: string | null) {
 // GrupoLabel logo abaixo, igual ao menu do painel antigo. Renomeei
 // "Corridas" pra "Pedidos" pra bater com o nome que o resto da tela de
 // despacho já usa (tabela, filtros, dashboard).
+// Sprint 5 (admin mais limpo): agrupado pelo uso do dia a dia. O que chega
+// e precisa de resposta (Pedidos, Agendamentos, Leads, Motoristas) vem
+// primeiro; o que se mexe de vez em quando (site, cadastros, sistema) depois.
+// O rótulo do grupo aparece no menu quando o grupo muda (MenuAdmin).
 const abas = [
-  { id: "geral", label: "Visão geral", icon: LayoutDashboard },
-  { id: "rotas", label: "Rotas e preços", icon: RouteIcon },
-  { id: "frota", label: "Frota", icon: Truck },
-  { id: "agendamentos", label: "Agendamentos", icon: CalendarCheck },
+  { id: "geral", label: "Visão geral", icon: LayoutDashboard, grupo: "" },
+  { id: "corridas", label: "Pedidos", icon: Car, grupo: "Operação" },
+  { id: "agendamentos", label: "Reservas do site", icon: CalendarCheck, grupo: "Operação" },
   // Pedidos de orçamento do formulário de contato (migration 0017).
-  { id: "leads", label: "Leads", icon: Inbox },
-  { id: "conteudo", label: "Conteúdo do site", icon: FileText },
-  { id: "usuarios", label: "Usuários e acessos", icon: Users },
+  { id: "leads", label: "Leads", icon: Inbox, grupo: "Operação" },
+  { id: "fornecedores", label: "Motoristas", icon: UserCog, grupo: "Operação" },
+  { id: "rotas", label: "Rotas e preços", icon: RouteIcon, grupo: "Site" },
+  { id: "frota", label: "Frota", icon: Truck, grupo: "Site" },
+  { id: "conteudo", label: "Conteúdo do site", icon: FileText, grupo: "Site" },
+  { id: "empresas", label: "Empresas", icon: Building2, grupo: "Cadastros" },
+  { id: "canais", label: "Canais de venda", icon: Radio, grupo: "Cadastros" },
+  { id: "categorias", label: "Categorias", icon: Tag, grupo: "Cadastros" },
+  { id: "usuarios", label: "Usuários e acessos", icon: Users, grupo: "Sistema" },
   // Trilha de auditoria (migration 0012).
-  { id: "auditoria", label: "Auditoria", icon: ScrollText },
-  // Despacho (portado do car-fleet-co, Etapa 6/7 do roteiro da fusão).
-  { id: "corridas", label: "Pedidos", icon: Car },
-  { id: "fornecedores", label: "Motoristas", icon: UserCog },
-  { id: "empresas", label: "Empresas", icon: Building2 },
-  { id: "canais", label: "Canais de venda", icon: Radio },
-  { id: "categorias", label: "Categorias", icon: Tag },
+  { id: "auditoria", label: "Auditoria", icon: ScrollText, grupo: "Sistema" },
 ] as const;
 
 function AdminPage() {
@@ -474,20 +484,22 @@ function AdminPage() {
 
         <main className="mx-auto w-full max-w-6xl px-4 py-6 md:px-8 md:py-8">
           <h1 className="sr-only">Painel do administrador</h1>
+          {/* Sprint 5: o convite para ativar o aviso era uma linha vermelha
+              no topo de todas as abas. Virou um sino discreto no canto. */}
           {permissaoNotif === "default" && (
-            <button
-              type="button"
-              onClick={() => void pedirPermissaoNotificacao().then(setPermissaoNotif)}
-              className="mb-4 inline-flex min-h-11 items-center gap-1.5 text-sm text-primary-text underline underline-offset-4 hover:no-underline"
-            >
-              <BellRing className="size-4" /> Ativar aviso no navegador para novas solicitações
-            </button>
-          )}
-          {permissaoNotif === "denied" && (
-            <p className="mb-4 inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-              <BellRing className="size-3.5" /> Notificações do navegador bloqueadas — o aviso
-              sonoro no painel continua funcionando.
-            </p>
+            <div className="-mt-2 mb-2 flex justify-end md:-mt-4">
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                className="size-10"
+                title="Ativar aviso no navegador para novas solicitações"
+                aria-label="Ativar aviso no navegador para novas solicitações"
+                onClick={() => void pedirPermissaoNotificacao().then(setPermissaoNotif)}
+              >
+                <BellRing className="size-4" />
+              </Button>
+            </div>
           )}
 
           <TabsContent value="geral" className="mt-0">
@@ -596,13 +608,13 @@ function MenuAdmin({
       </div>
 
       <nav aria-label="Menu do painel" className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
-        {lista.map(({ id, label, icon: Icon }) => {
+        {lista.map(({ id, label, icon: Icon, grupo }, i) => {
           const a = aviso(id);
           const selecionada = ativa === id;
+          const novoGrupo = grupo !== "" && grupo !== lista[i - 1]?.grupo;
           return (
             <Fragment key={id}>
-              {id === "rotas" && <GrupoLabel texto="Site" />}
-              {id === "corridas" && <GrupoLabel texto="Despacho" />}
+              {novoGrupo && <GrupoLabel texto={grupo} />}
               <button
                 type="button"
                 onClick={() => onSelecionar(id)}
@@ -652,7 +664,7 @@ function MenuAdmin({
   );
 }
 
-/** Título de grupo no menu do painel ("Site" / "Despacho"). */
+/** Título de grupo no menu do painel (Operação, Site, Cadastros, Sistema). */
 function GrupoLabel({ texto }: { texto: string }) {
   return (
     <p className="mb-1 mt-4 px-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground first:mt-0">
@@ -685,6 +697,17 @@ function StatCard({
 }
 
 function AdminVisaoGeral({ onIrPara }: { onIrPara: (aba: (typeof abas)[number]["id"]) => void }) {
+  // Sprint 5: "Primeiros passos" pode ser recolhido; a escolha fica no aparelho.
+  const [passosRecolhidos, setPassosRecolhidos] = useState(false);
+  useEffect(() => {
+    setPassosRecolhidos(localStorage.getItem("admin.passosRecolhidos") === "1");
+  }, []);
+  function alternarPassos() {
+    setPassosRecolhidos((v) => {
+      localStorage.setItem("admin.passosRecolhidos", v ? "0" : "1");
+      return !v;
+    });
+  }
   const { data: agendamentos, isLoading: carregandoAgendamentos } = useQuery({
     queryKey: ["admin-agendamentos"],
     queryFn: () => listarAgendamentos(),
@@ -823,9 +846,20 @@ function AdminVisaoGeral({ onIrPara }: { onIrPara: (aba: (typeof abas)[number]["
         <div className="rounded-lg border border-border bg-card p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-display text-lg">Primeiros passos</h2>
-            <p className="text-xs text-muted-foreground">
-              {passosFeitos} de {passos.length} concluídos
-            </p>
+            <div className="flex items-center gap-2">
+              <p className="text-xs text-muted-foreground">
+                {passosFeitos} de {passos.length} concluídos
+              </p>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                aria-expanded={!passosRecolhidos}
+                onClick={alternarPassos}
+              >
+                {passosRecolhidos ? "Mostrar" : "Recolher"}
+              </Button>
+            </div>
           </div>
           <div
             className="mt-3 h-2 overflow-hidden rounded-full bg-muted"
@@ -840,37 +874,39 @@ function AdminVisaoGeral({ onIrPara }: { onIrPara: (aba: (typeof abas)[number]["
               style={{ width: `${(passosFeitos / passos.length) * 100}%` }}
             />
           </div>
-          <ul className="mt-4 divide-y divide-border">
-            {passos.map((p) => (
-              <li key={p.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-                <div className="flex min-w-0 items-start gap-3">
-                  <span
-                    className={cn(
-                      "mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border",
-                      p.ok
-                        ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-400"
-                        : "border-border text-transparent",
-                    )}
-                    aria-hidden
-                  >
-                    <Check className="size-3" />
-                  </span>
-                  <div className="min-w-0">
-                    <p className={cn("text-sm font-medium", p.ok && "text-muted-foreground")}>
-                      {p.titulo}
-                      {p.ok && <span className="sr-only"> (concluído)</span>}
-                    </p>
-                    {!p.ok && <p className="text-xs text-muted-foreground">{p.dica}</p>}
+          {!passosRecolhidos && (
+            <ul className="mt-4 divide-y divide-border">
+              {passos.map((p) => (
+                <li key={p.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                  <div className="flex min-w-0 items-start gap-3">
+                    <span
+                      className={cn(
+                        "mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border",
+                        p.ok
+                          ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-400"
+                          : "border-border text-transparent",
+                      )}
+                      aria-hidden
+                    >
+                      <Check className="size-3" />
+                    </span>
+                    <div className="min-w-0">
+                      <p className={cn("text-sm font-medium", p.ok && "text-muted-foreground")}>
+                        {p.titulo}
+                        {p.ok && <span className="sr-only"> (concluído)</span>}
+                      </p>
+                      {!p.ok && <p className="text-xs text-muted-foreground">{p.dica}</p>}
+                    </div>
                   </div>
-                </div>
-                {!p.ok && (
-                  <Button size="sm" variant="secondary" onClick={() => onIrPara(p.id)}>
-                    Ir agora
-                  </Button>
-                )}
-              </li>
-            ))}
-          </ul>
+                  {!p.ok && (
+                    <Button size="sm" variant="secondary" onClick={() => onIrPara(p.id)}>
+                      Ir agora
+                    </Button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       )}
 
@@ -2539,6 +2575,15 @@ function AdminPedidos() {
   const [draft, setDraft] = useState<PedidoFiltroDraft>(PEDIDO_FILTRO_VAZIO);
   const [aplicado, setAplicado] = useState<FiltroPedidosAdmin>({});
   const filtrosAtivos = Object.keys(aplicado).length > 0;
+  const [maisFiltros, setMaisFiltros] = useState(false);
+  const extrasAtivos = [
+    draft.cidade.trim() !== "",
+    draft.direcao !== "todas",
+    draft.canal !== "todos",
+    draft.empresa !== "todas",
+    draft.fornecedor !== "todos",
+    draft.tipoData !== "atividade",
+  ].filter(Boolean).length;
 
   const { data, isLoading, isFetching } = useQuery({
     queryKey: ["admin-corridas", aplicado],
@@ -2593,8 +2638,17 @@ function AdminPedidos() {
         </div>
       </div>
 
-      <div className="rounded-lg border border-border bg-card p-4">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      {/* Sprint 5: só o que se usa todo dia fica à vista; o resto em "Mais
+          filtros", fechado, com a contagem do que está ativo lá dentro.
+          É um form: Enter em qualquer campo aplica o filtro. */}
+      <form
+        className="rounded-lg border border-border bg-card p-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          setAplicado(paraFiltroAplicado(draft));
+        }}
+      >
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <Campo
             label="Código"
             value={draft.codigo}
@@ -2605,29 +2659,6 @@ function AdminPedidos() {
             value={draft.passageiro}
             onChange={(v) => setDraft((f) => ({ ...f, passageiro: v }))}
           />
-          <Campo
-            label="Cidade"
-            value={draft.cidade}
-            onChange={(v) => setDraft((f) => ({ ...f, cidade: v }))}
-          />
-          <div>
-            <Label>Direção</Label>
-            <Select
-              value={draft.direcao}
-              onValueChange={(v) =>
-                setDraft((f) => ({ ...f, direcao: v as PedidoFiltroDraft["direcao"] }))
-              }
-            >
-              <SelectTrigger className="mt-2 h-11">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="todas">Todas</SelectItem>
-                <SelectItem value="IN">Chegada (IN)</SelectItem>
-                <SelectItem value="OUT">Saída (OUT)</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
           <div>
             <Label>Status</Label>
             <Select
@@ -2650,82 +2681,6 @@ function AdminPedidos() {
             </Select>
           </div>
           <div>
-            <Label>Canal</Label>
-            <Select
-              value={draft.canal}
-              onValueChange={(v) => setDraft((f) => ({ ...f, canal: v }))}
-            >
-              <SelectTrigger className="mt-2 h-11">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="todos">Todos</SelectItem>
-                {(canais ?? []).map((c) => (
-                  <SelectItem key={c.id} value={c.id}>
-                    {c.nome}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div>
-            <Label>Empresa</Label>
-            <Select
-              value={draft.empresa}
-              onValueChange={(v) => setDraft((f) => ({ ...f, empresa: v }))}
-            >
-              <SelectTrigger className="mt-2 h-11">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="todas">Todas</SelectItem>
-                {(empresas ?? []).map((e) => (
-                  <SelectItem key={e.id} value={e.id}>
-                    {e.nome}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div>
-            <Label>Motorista</Label>
-            <Select
-              value={draft.fornecedor}
-              onValueChange={(v) => setDraft((f) => ({ ...f, fornecedor: v }))}
-            >
-              <SelectTrigger className="mt-2 h-11">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="todos">Todos</SelectItem>
-                <SelectItem value="none">Sem motorista</SelectItem>
-                {(fornecedores ?? []).map((f) => (
-                  <SelectItem key={f.id} value={f.id}>
-                    {f.nome}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div>
-            <Label>Tipo de data</Label>
-            <Select
-              value={draft.tipoData}
-              onValueChange={(v) =>
-                setDraft((f) => ({ ...f, tipoData: v as PedidoFiltroDraft["tipoData"] }))
-              }
-            >
-              <SelectTrigger className="mt-2 h-11">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="atividade">Atividade</SelectItem>
-                <SelectItem value="emissao">Emissão</SelectItem>
-                <SelectItem value="alteracao">Alteração</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          <div>
             <Label>De</Label>
             <Input
               className="mt-2 h-11"
@@ -2744,6 +2699,123 @@ function AdminPedidos() {
             />
           </div>
         </div>
+        <button
+          type="button"
+          className="mt-3 inline-flex min-h-11 items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
+          aria-expanded={maisFiltros}
+          onClick={() => setMaisFiltros((v) => !v)}
+        >
+          <ChevronDown className={cn("size-4 transition-transform", maisFiltros && "rotate-180")} />
+          Mais filtros
+          {extrasAtivos > 0 && (
+            <span className="rounded-full bg-primary px-1.5 text-xs font-semibold text-primary-foreground">
+              {extrasAtivos}
+            </span>
+          )}
+        </button>
+        {maisFiltros && (
+          <div className="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <Campo
+              label="Cidade"
+              value={draft.cidade}
+              onChange={(v) => setDraft((f) => ({ ...f, cidade: v }))}
+            />
+            <div>
+              <Label>Direção</Label>
+              <Select
+                value={draft.direcao}
+                onValueChange={(v) =>
+                  setDraft((f) => ({ ...f, direcao: v as PedidoFiltroDraft["direcao"] }))
+                }
+              >
+                <SelectTrigger className="mt-2 h-11">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="todas">Todas</SelectItem>
+                  <SelectItem value="IN">Chegada (IN)</SelectItem>
+                  <SelectItem value="OUT">Saída (OUT)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label>Canal</Label>
+              <Select
+                value={draft.canal}
+                onValueChange={(v) => setDraft((f) => ({ ...f, canal: v }))}
+              >
+                <SelectTrigger className="mt-2 h-11">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="todos">Todos</SelectItem>
+                  {(canais ?? []).map((c) => (
+                    <SelectItem key={c.id} value={c.id}>
+                      {c.nome}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label>Empresa</Label>
+              <Select
+                value={draft.empresa}
+                onValueChange={(v) => setDraft((f) => ({ ...f, empresa: v }))}
+              >
+                <SelectTrigger className="mt-2 h-11">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="todas">Todas</SelectItem>
+                  {(empresas ?? []).map((e) => (
+                    <SelectItem key={e.id} value={e.id}>
+                      {e.nome}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label>Motorista</Label>
+              <Select
+                value={draft.fornecedor}
+                onValueChange={(v) => setDraft((f) => ({ ...f, fornecedor: v }))}
+              >
+                <SelectTrigger className="mt-2 h-11">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="todos">Todos</SelectItem>
+                  <SelectItem value="none">Sem motorista</SelectItem>
+                  {(fornecedores ?? []).map((f) => (
+                    <SelectItem key={f.id} value={f.id}>
+                      {f.nome}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label>Tipo de data</Label>
+              <Select
+                value={draft.tipoData}
+                onValueChange={(v) =>
+                  setDraft((f) => ({ ...f, tipoData: v as PedidoFiltroDraft["tipoData"] }))
+                }
+              >
+                <SelectTrigger className="mt-2 h-11">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="atividade">Atividade</SelectItem>
+                  <SelectItem value="emissao">Emissão</SelectItem>
+                  <SelectItem value="alteracao">Alteração</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+        )}
         <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
           <p className="text-xs text-muted-foreground">
             {isFetching
@@ -2756,20 +2828,16 @@ function AdminPedidos() {
           </p>
           <div className="flex gap-2">
             {filtrosAtivos && (
-              <Button size="sm" variant="ghost" onClick={limparFiltros}>
+              <Button type="button" size="sm" variant="ghost" onClick={limparFiltros}>
                 Limpar filtros
               </Button>
             )}
-            <Button
-              size="sm"
-              className="h-11"
-              onClick={() => setAplicado(paraFiltroAplicado(draft))}
-            >
+            <Button type="submit" size="sm" className="h-11">
               Filtrar
             </Button>
           </div>
         </div>
-      </div>
+      </form>
 
       {!data?.length ? (
         <ListaVazia
@@ -3125,6 +3193,42 @@ function CorridaDetalheDialog({ pedidoId }: { pedidoId: number }) {
                 )}
               </div>
             </div>
+
+            {/* Mensagem pronta para o WhatsApp: antes os dados da corrida eram
+                copiados à mão para o motorista e para o passageiro. */}
+            {(() => {
+              const motorista = (fornecedores ?? []).find((f) => f.id === p.fornecedor_id);
+              const paraMotorista = motorista
+                ? linkWhatsappComTexto(motorista.telefone, mensagemParaMotorista(p, motorista.nome))
+                : null;
+              const paraPassageiro = linkWhatsappComTexto(
+                p.passageiro_telefone,
+                mensagemParaPassageiro(p, motorista?.nome ?? null),
+              );
+              if (!paraMotorista && !paraPassageiro) return null;
+              return (
+                <div className="flex flex-wrap gap-2 border-b border-border pb-4">
+                  {paraMotorista && (
+                    <Button
+                      asChild
+                      size="sm"
+                      className="h-10 bg-whats text-whats-foreground hover:bg-whats/90"
+                    >
+                      <a href={paraMotorista} target="_blank" rel="noreferrer">
+                        <MessageCircle className="size-4" /> Enviar corrida ao motorista
+                      </a>
+                    </Button>
+                  )}
+                  {paraPassageiro && (
+                    <Button asChild size="sm" variant="outline" className="h-10">
+                      <a href={paraPassageiro} target="_blank" rel="noreferrer">
+                        <MessageCircle className="size-4" /> Avisar o passageiro
+                      </a>
+                    </Button>
+                  )}
+                </div>
+              );
+            })()}
 
             <div className="flex items-center justify-between gap-3">
               <h3 className="text-sm font-medium text-muted-foreground">
@@ -5452,7 +5556,7 @@ function AdminAgendamentos() {
       await removerAgendamento(id);
     },
     onSuccess: () => {
-      toast.success("Agendamento removido.");
+      toast.success("Reserva removida.");
       void queryClient.invalidateQueries({ queryKey: ["admin-agendamentos"] });
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : "Erro ao remover."),
@@ -5484,22 +5588,17 @@ function AdminAgendamentos() {
       "Pedidos" deste mesmo painel — não é mais outro // app (o texto antigo aqui apontava pro
       car-fleet-co como sistema // separado, o que deixou de existir). A atribuição de motorista //
       abaixo continua funcionando como reserva manual, só deixou de ser // o caminho principal.
-      <Alert>
-        <Truck className="size-4" />
-        <AlertTitle>O despacho agora acontece na aba "Pedidos"</AlertTitle>
-        <AlertDescription>
-          <Link
-            to="/admin"
-            search={{ aba: "corridas" }}
-            className="font-medium text-primary-text underline underline-offset-4 hover:no-underline"
-          >
-            Abrir Pedidos
-          </Link>
-          . Toda reserva nova vira automaticamente um pedido ali — é lá que motorista, status e
-          acompanhamento devem ser feitos. A atribuição de motorista aqui embaixo continua
-          disponível como reserva manual, não é mais o caminho principal.
-        </AlertDescription>
-      </Alert>
+      <p className="text-sm text-muted-foreground">
+        Reservas feitas no site. Cada uma vira um pedido na aba{" "}
+        <Link
+          to="/admin"
+          search={{ aba: "corridas" }}
+          className="font-medium text-primary-text underline underline-offset-4 hover:no-underline"
+        >
+          Pedidos
+        </Link>
+        , onde se escolhe o motorista.
+      </p>
       <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <Button
           variant={filtroStatus === "todos" ? "default" : "secondary"}
@@ -5541,11 +5640,11 @@ function AdminAgendamentos() {
         />
       </div>
       {!lista.length ? (
-        <ListaVazia icon={CalendarCheck} titulo="Nenhum agendamento ainda" />
+        <ListaVazia icon={CalendarCheck} titulo="Nenhuma reserva do site ainda" />
       ) : !filtrados.length ? (
         <ListaVazia
           icon={Search}
-          titulo="Nenhum agendamento encontrado"
+          titulo="Nenhuma reserva encontrada"
           descricao="Tente outro termo de busca ou outro status."
           acao={
             <Button
@@ -5563,7 +5662,9 @@ function AdminAgendamentos() {
       ) : (
         <div className="space-y-4">
           {filtrados.map((a) => {
-            const linkWhats = linkWhatsappCliente(a.contato_telefone);
+            const linkWhats =
+              linkWhatsappComTexto(a.contato_telefone, mensagemConfirmacaoReserva(a)) ??
+              linkWhatsappCliente(a.contato_telefone);
             return (
               <article key={a.id} className="rounded-lg border border-border bg-card p-5">
                 <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
@@ -5597,6 +5698,13 @@ function AdminAgendamentos() {
                     {a.pedido_id ? (
                       <p className="mt-1 text-xs text-muted-foreground">
                         Despacho: pedido #{a.pedido_id} (aba Pedidos)
+                      </p>
+                    ) : a.status !== "cancelado" ? (
+                      // O pedido é criado fora da transação da reserva (best
+                      // effort): se falhou, a reserva fica sem despacho e
+                      // precisa ser lançada à mão em Pedidos.
+                      <p className="mt-1 text-xs font-medium text-amber-300">
+                        Sem pedido no despacho: lance em Pedidos → Novo pedido.
                       </p>
                     ) : null}
                     {a.observacoes ? <p className="mt-2 text-sm">{a.observacoes}</p> : null}
@@ -5643,7 +5751,8 @@ function AdminAgendamentos() {
                         size="icon"
                         variant="secondary"
                         className="size-11 shrink-0"
-                        title="Falar no WhatsApp"
+                        title="Confirmar com o cliente no WhatsApp"
+                        aria-label="Confirmar com o cliente no WhatsApp"
                       >
                         <a href={linkWhats} target="_blank" rel="noreferrer">
                           <MessageCircle className="size-4" />
@@ -5651,16 +5760,17 @@ function AdminAgendamentos() {
                       </Button>
                     ) : null}
                     <ConfirmarAcao
-                      titulo="Remover este agendamento?"
+                      titulo="Remover esta reserva?"
                       descricao="Essa ação não pode ser desfeita."
-                      textoConfirmar="Remover agendamento"
+                      textoConfirmar="Remover reserva"
                       onConfirmar={() => remover.mutate(a.id)}
                       trigger={(abrir) => (
                         <Button
                           size="icon"
                           variant="secondary"
                           className="size-11 shrink-0 text-destructive"
-                          title="Remover agendamento"
+                          title="Remover reserva"
+                          aria-label="Remover reserva"
                           onClick={abrir}
                         >
                           <Trash2 className="size-4" />
@@ -6504,6 +6614,8 @@ function UsuarioLinha({
   onRedefinirSenha: (senha: string) => void;
 }) {
   const [novaSenha, setNovaSenha] = useState("");
+  // Sprint 5: o campo de senha ficava aberto em todo usuário da lista.
+  const [trocandoSenha, setTrocandoSenha] = useState(false);
   const [confirmando, setConfirmando] = useState(false);
   const [confirmandoAdmin, setConfirmandoAdmin] = useState(false);
   const [confirmandoMotorista, setConfirmandoMotorista] = useState(false);
@@ -6609,75 +6721,111 @@ function UsuarioLinha({
         </div>
       </div>
 
-      <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-end">
-        <div>
-          <Label htmlFor={`senha-${usuario.id}`} className="text-xs">
-            Nova senha
-          </Label>
-          <Input
-            id={`senha-${usuario.id}`}
-            type="text"
-            value={novaSenha}
-            onChange={(e) => setNovaSenha(e.target.value)}
-            placeholder={SENHA_REGRA_TEXTO}
-            className="mt-1 h-11 w-full sm:w-56"
-          />
-        </div>
-        <AlertDialog open={confirmando} onOpenChange={setConfirmando}>
-          <Button
-            variant="secondary"
-            className="h-11"
-            disabled={!senhaForte(novaSenha) || salvandoSenha}
-            onClick={() => setConfirmando(true)}
-          >
-            {salvandoSenha ? (
-              <Loader2 className="size-4 animate-spin" />
-            ) : (
-              <KeyRound className="size-4" />
-            )}
-            Redefinir senha
-          </Button>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle className="flex items-center gap-2">
-                <AlertTriangle className="size-5 text-primary" />
-                Redefinir a senha de {usuario.nome || usuario.email}?
-              </AlertDialogTitle>
-              <AlertDialogDescription asChild>
-                <div className="space-y-3">
-                  <p>
-                    A senha de <strong className="text-foreground">{usuario.email}</strong> será
-                    substituída imediatamente. Esta ação é irreversível: a senha atual deixa de
-                    funcionar e a pessoa precisará usar a nova senha para entrar novamente.
-                  </p>
-                  {usuario.isAdmin && (
-                    <p className="flex items-start gap-2 rounded-md border border-red-500/40 bg-red-500/10 p-3 text-sm font-medium text-red-300">
-                      <ShieldAlert className="mt-0.5 size-4 shrink-0" />
-                      <span>
-                        Atenção: isso afeta outro administrador
-                        {euMesmo ? " (a sua própria conta)" : ""}. Confirme com a pessoa antes de
-                        prosseguir.
-                      </span>
-                    </p>
-                  )}
-                </div>
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel className="h-11">Cancelar</AlertDialogCancel>
-              <AlertDialogAction
-                className="h-11"
-                onClick={() => {
-                  onRedefinirSenha(novaSenha);
-                  setNovaSenha("");
-                }}
+      {!trocandoSenha ? (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="mt-4 h-10"
+          onClick={() => setTrocandoSenha(true)}
+        >
+          <KeyRound className="size-4" /> Redefinir senha
+        </Button>
+      ) : (
+        <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-end">
+          <div>
+            <Label htmlFor={`senha-${usuario.id}`} className="text-xs">
+              Nova senha
+            </Label>
+            <div className="mt-1 flex gap-2">
+              <Input
+                id={`senha-${usuario.id}`}
+                type="text"
+                autoComplete="off"
+                value={novaSenha}
+                onChange={(e) => setNovaSenha(e.target.value)}
+                placeholder={SENHA_REGRA_TEXTO}
+                className="h-11 w-full sm:w-56"
+              />
+              <Button
+                type="button"
+                variant="outline"
+                className="h-11 shrink-0"
+                title="Gerar uma senha provisória"
+                onClick={() => setNovaSenha(gerarSenhaProvisoria())}
               >
-                Sim, redefinir senha
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
-      </div>
+                Gerar
+              </Button>
+            </div>
+          </div>
+          <AlertDialog open={confirmando} onOpenChange={setConfirmando}>
+            <Button
+              variant="secondary"
+              className="h-11"
+              disabled={!senhaForte(novaSenha) || salvandoSenha}
+              onClick={() => setConfirmando(true)}
+            >
+              {salvandoSenha ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : (
+                <KeyRound className="size-4" />
+              )}
+              Redefinir senha
+            </Button>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle className="flex items-center gap-2">
+                  <AlertTriangle className="size-5 text-primary" />
+                  Redefinir a senha de {usuario.nome || usuario.email}?
+                </AlertDialogTitle>
+                <AlertDialogDescription asChild>
+                  <div className="space-y-3">
+                    <p>
+                      A senha de <strong className="text-foreground">{usuario.email}</strong> será
+                      substituída imediatamente. Esta ação é irreversível: a senha atual deixa de
+                      funcionar e a pessoa precisará usar a nova senha para entrar novamente.
+                    </p>
+                    {usuario.isAdmin && (
+                      <p className="flex items-start gap-2 rounded-md border border-red-500/40 bg-red-500/10 p-3 text-sm font-medium text-red-300">
+                        <ShieldAlert className="mt-0.5 size-4 shrink-0" />
+                        <span>
+                          Atenção: isso afeta outro administrador
+                          {euMesmo ? " (a sua própria conta)" : ""}. Confirme com a pessoa antes de
+                          prosseguir.
+                        </span>
+                      </p>
+                    )}
+                  </div>
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel className="h-11">Cancelar</AlertDialogCancel>
+                <AlertDialogAction
+                  className="h-11"
+                  onClick={() => {
+                    onRedefinirSenha(novaSenha);
+                    setNovaSenha("");
+                    setTrocandoSenha(false);
+                  }}
+                >
+                  Sim, redefinir senha
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+          <Button
+            type="button"
+            variant="ghost"
+            className="h-11"
+            onClick={() => {
+              setTrocandoSenha(false);
+              setNovaSenha("");
+            }}
+          >
+            Cancelar
+          </Button>
+        </div>
+      )}
     </article>
   );
 }

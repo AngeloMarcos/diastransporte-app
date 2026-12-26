@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { senhaForte, SENHA_MIN } from "./senha";
+import { gerarSenhaProvisoria, senhaForte, SENHA_MIN } from "./senha";
 
 describe("senhaForte", () => {
   it("aceita senha com letras e números no tamanho mínimo", () => {
@@ -28,5 +28,19 @@ describe("senhaForte", () => {
     const senha = `${"a".repeat(SENHA_MIN - 2)}1`;
     expect(senha).toHaveLength(SENHA_MIN - 1);
     expect(senhaForte(senha)).toBe(false);
+  });
+});
+
+describe("gerarSenhaProvisoria", () => {
+  it("sempre passa na regra e não repete", () => {
+    const vistas = new Set<string>();
+    for (let i = 0; i < 200; i++) {
+      const s = gerarSenhaProvisoria();
+      expect(senhaForte(s)).toBe(true);
+      expect(s).toMatch(/^[a-zA-Z]{6}[2-9]{4}$/);
+      expect(s).not.toMatch(/[lIO01]/);
+      vistas.add(s);
+    }
+    expect(vistas.size).toBe(200);
   });
 });
