@@ -8,13 +8,14 @@ import { Footer } from "@/components/site/Footer";
 import { StatusBadge } from "@/components/site/StatusBadge";
 import { MinhasViagensSkeleton } from "@/components/site/Skeletons";
 import { Button } from "@/components/ui/button";
-import { formatBRL } from "@/data/rotas";
+import { EMPRESA, formatBRL } from "@/data/rotas";
 import { useAuth } from "@/hooks/useAuth";
 import { cancelarMinhaViagem, listarMinhasViagens } from "@/lib/dados";
 import { STATUS_ATIVOS } from "@/lib/status";
 import { whatsappLink } from "@/lib/whatsapp";
 import type { AgendamentoRow } from "@/lib/dados-tipos";
 import { formatarData } from "@/lib/formatar-data";
+import { ConfirmarAcao } from "@/components/site/ConfirmarAcao";
 
 export const Route = createFileRoute("/_authenticated/minhas-viagens")({
   head: () => ({
@@ -101,11 +102,7 @@ function MinhasViagens() {
                     <ViagemCard
                       key={a.id}
                       agendamento={a}
-                      onCancelar={() => {
-                        if (window.confirm(`Cancelar a reserva de ${a.trecho}?`)) {
-                          cancelar.mutate(a.id);
-                        }
-                      }}
+                      onCancelar={() => cancelar.mutate(a.id)}
                       cancelando={cancelar.isPending}
                     />
                   ))}
@@ -180,16 +177,26 @@ function ViagemCard({
             <MessageCircle className="size-4" /> Falar no WhatsApp
           </a>
         </Button>
+        {/* Confirmação no padrão do site (ConfirmarAcao), não o popup
+            nativo do navegador (window.confirm), como no resto do sistema. */}
         {onCancelar && (
-          <Button
-            size="sm"
-            variant="ghost"
-            className="text-destructive hover:text-destructive"
-            disabled={cancelando}
-            onClick={onCancelar}
-          >
-            <XCircle className="size-4" /> Cancelar reserva
-          </Button>
+          <ConfirmarAcao
+            titulo={`Cancelar a reserva de ${a.trecho}?`}
+            descricao={`Cancelamento grátis até ${EMPRESA.cancelamentoGratisHoras}h antes da viagem. Depois disso, fale com a gente pelo WhatsApp.`}
+            textoConfirmar="Sim, cancelar reserva"
+            onConfirmar={onCancelar}
+            trigger={(abrir) => (
+              <Button
+                size="sm"
+                variant="ghost"
+                className="text-destructive hover:text-destructive"
+                disabled={cancelando}
+                onClick={abrir}
+              >
+                <XCircle className="size-4" /> Cancelar reserva
+              </Button>
+            )}
+          />
         )}
       </div>
     </article>

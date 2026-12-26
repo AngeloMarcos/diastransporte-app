@@ -19,6 +19,17 @@ export function sql() {
       // driver devolve Date: a tela "Minhas viagens" quebrava ao renderizar o
       // objeto e o pedido criado pela reserva ficava com a hora de "agora".
       types: {
+        // bigint/bigserial (OID 20: pedidos.id, auditoria.id, count(*)) chega
+        // como número. O driver devolvia texto ("2") e os validadores das
+        // funções de pedido esperam número: "Abrir" pedido no painel ficava
+        // carregando para sempre e status/motorista não mudavam. Os ids ficam
+        // muito abaixo de 2^53, então Number() é exato.
+        inteiroGrande: {
+          to: 20,
+          from: [20],
+          serialize: (x: number | string) => String(x),
+          parse: (x: string) => Number(x),
+        },
         dataSemHora: {
           to: 1082,
           from: [1082],

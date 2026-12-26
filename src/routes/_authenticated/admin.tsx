@@ -2685,7 +2685,8 @@ function AdminPedidos({ motoristaInicial }: { motoristaInicial?: "none" | undefi
   const [aplicado, setAplicado] = useState<FiltroPedidosAdmin>(() =>
     paraFiltroAplicado(filtroInicial),
   );
-  const filtrosAtivos = Object.keys(aplicado).length > 0;
+  // tipoData sempre vem preenchido ("atividade"): sozinho não é filtro.
+  const filtrosAtivos = Object.keys(aplicado).some((k) => k !== "tipoData");
   const [maisFiltros, setMaisFiltros] = useState(motoristaInicial === "none");
   const extrasAtivos = [
     draft.cidade.trim() !== "",
