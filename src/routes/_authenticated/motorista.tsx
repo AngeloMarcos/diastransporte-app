@@ -50,7 +50,7 @@ import {
 import { podeConcluir, STATUS_ATIVOS } from "@/lib/status";
 import { PEDIDO_STATUS_META, formatarDataHora } from "@/lib/pedidos-status";
 import { transicoesPermitidas, type PedidoStatus } from "@/lib/pedidos-transicoes";
-import { whatsappLink } from "@/lib/whatsapp";
+import { linkWhatsappComTexto } from "@/lib/pedido-whatsapp";
 import type { AgendamentoRow } from "@/lib/dados-tipos";
 
 export const Route = createFileRoute("/_authenticated/motorista")({
@@ -245,6 +245,10 @@ function PedidoMotoristaCard({
 }) {
   const status = p.status as PedidoStatus;
   const transicoes = transicoesPermitidas(status, "motorista");
+  const linkPassageiro = linkWhatsappComTexto(
+    p.passageiro_telefone,
+    `Olá ${p.passageiro_nome}! Sou o motorista da sua corrida da Dias Transporte.`,
+  );
   const [obs, setObs] = useState(p.observacao_motorista ?? "");
   // Achado revisando UX (motorista): o Select mudava o status no toque, sem
   // confirmação e sem desfazer — num touchscreen, um mis-tap na lista podia
@@ -302,13 +306,12 @@ function PedidoMotoristaCard({
       ) : null}
 
       <div className="mt-4 flex flex-wrap items-center gap-2">
-        {p.passageiro_telefone ? (
+        {/* Achado no teste ponta a ponta: usava whatsappLink(), que abre o
+            WhatsApp da EMPRESA — o motorista escrevia para o escritório
+            achando que falava com o passageiro. */}
+        {linkPassageiro ? (
           <Button asChild size="sm" variant="secondary">
-            <a
-              href={whatsappLink(`Olá ${p.passageiro_nome}! Sou o motorista da sua corrida.`)}
-              target="_blank"
-              rel="noreferrer"
-            >
+            <a href={linkPassageiro} target="_blank" rel="noreferrer">
               <MessageCircle className="size-4" /> Falar com o passageiro
             </a>
           </Button>

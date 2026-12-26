@@ -1053,7 +1053,7 @@ function AdminVisaoGeral({
 
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
           <StatCard
-            label="Agendamentos"
+            label="Reservas do site"
             value={String(resumo.total)}
             hint={`${resumo.pendentes} pendente(s)`}
             icon={CalendarCheck}
@@ -1097,7 +1097,7 @@ function AdminVisaoGeral({
 
       <div className="rounded-lg border border-border bg-card p-5">
         <div className="flex items-center justify-between gap-3">
-          <h2 className="font-display text-lg">Status dos agendamentos</h2>
+          <h2 className="font-display text-lg">Status das reservas</h2>
           <Button
             variant="secondary"
             className="h-11 shrink-0"
@@ -1130,7 +1130,7 @@ function AdminVisaoGeral({
             </div>
           </>
         ) : (
-          <p className="mt-4 text-sm text-muted-foreground">Nenhum agendamento ainda.</p>
+          <p className="mt-4 text-sm text-muted-foreground">Nenhuma reserva ainda.</p>
         )}
       </div>
 
@@ -1194,7 +1194,7 @@ function AdminVisaoGeral({
             ))}
           </div>
         ) : (
-          <p className="mt-4 text-sm text-muted-foreground">Nenhum agendamento ainda.</p>
+          <p className="mt-4 text-sm text-muted-foreground">Nenhuma reserva ainda.</p>
         )}
       </div>
 
@@ -6154,7 +6154,7 @@ function ConteudoEditor({ item }: { item: ConteudoItem }) {
 // append-only no banco (a role da aplicação nem tem UPDATE/DELETE nela).
 const ENTIDADES_AUDITORIA = [
   ["rota", "Rotas e preços"],
-  ["agendamento", "Agendamentos"],
+  ["agendamento", "Reservas do site"],
   ["pedido", "Pedidos"],
   ["conteudo", "Conteúdo do site"],
   ["frota", "Frota"],
