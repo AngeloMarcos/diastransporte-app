@@ -152,92 +152,125 @@ function Home() {
         />
 
         <div className="absolute inset-0 overlay-escuro" />
-        <div className="relative mx-auto w-full max-w-6xl px-4 py-section">
-          <h1 className="max-w-3xl font-display text-fluid-hero leading-[0.95]">
-            {texto(conteudo, "home_hero", "titulo", "Do desembarque às dunas")}
-          </h1>
-          <p className="mt-5 max-w-xl text-base text-muted-foreground sm:text-lg">
-            {texto(
-              conteudo,
-              "home_hero",
-              "texto",
-              "Transfer particular entre São Luís, Barreirinhas, Santo Amaro e toda a Rota das Emoções. Preço fechado por veículo, sem rateio e sem espera.",
-            )}
-          </p>
-
-          <form
-            onSubmit={buscar}
-            className="mt-8 max-w-xl rounded-lg border border-border bg-background/80 p-3 backdrop-blur"
-          >
-            <div className="flex flex-col gap-2 sm:flex-row">
-              <Input
-                value={busca}
-                onChange={(e) => setBusca(e.target.value)}
-                placeholder="Para onde você vai? Ex: Barreirinhas"
-                className="h-11 border-border bg-card"
-              />
-              <Button type="submit" className="h-11 px-6">
-                <Search className="size-4" /> Buscar
-              </Button>
-            </div>
-            {filtradas.length > 0 && (
-              <ul className="mt-3 divide-y divide-border overflow-hidden rounded-sm border border-border">
-                {filtradas.slice(0, 4).map((r) => (
-                  <li key={r.slug}>
-                    <Link
-                      to="/transfers/$rota"
-                      params={{ rota: r.slug }}
-                      className="flex items-center justify-between px-3 py-2 text-sm hover:bg-accent"
-                    >
-                      <span>
-                        {r.origem} → {r.destino}
-                      </span>
-                      <ArrowRight className="size-4 text-primary" />
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </form>
-          {/* Promoção depois da busca (sprint 2): no celular título e busca
-              aparecem inteiros sem rolar; os cartões vêm logo abaixo, em duas
-              colunas também em 360 px. text-primary-text no selo: vermelho de
-              marca em texto pequeno falhava o contraste AA. */}
-          {promocao.length > 0 ? (
-            <div className="mt-6 max-w-xl">
-              <span className="inline-block rounded-sm bg-primary px-2.5 py-0.5 text-xs font-bold uppercase tracking-[0.15em] text-primary-foreground">
-                Promoção
+        <div className="relative mx-auto grid w-full max-w-6xl gap-8 px-4 py-section lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:items-center lg:gap-12">
+          <div className="min-w-0">
+            {promocao.length === 0 && (
+              <span className="mb-5 inline-block rounded-sm border border-primary/60 px-3 py-1 text-xs uppercase tracking-[0.15em] text-primary-text">
+                Tarifário temporada 2026
               </span>
-              <ul className="mt-3 grid grid-cols-2 gap-2 sm:gap-3">
-                {promocao.map((r) => (
-                  <li key={r.slug}>
-                    <Link
-                      to="/transfers/$rota"
-                      params={{ rota: r.slug }}
-                      className="group flex h-full flex-col rounded-lg border border-primary/60 bg-background/85 p-3 backdrop-blur transition-colors hover:border-primary sm:p-4"
-                    >
-                      <span className="font-display text-sm leading-tight sm:text-base">
-                        {r.origem} <span className="text-foreground/70">→</span> {r.destino}
-                      </span>
-                      <s className="mt-1.5 text-xs text-muted-foreground">
-                        {formatBRL(r.precoPequeno)}
-                      </s>
-                      <span className="font-display text-2xl leading-none text-primary-text sm:text-3xl">
-                        {formatBRL(r.precoPromocao ?? r.precoPequeno)}
-                      </span>
-                      <span className="mt-2 inline-flex items-center gap-1 text-xs text-muted-foreground">
-                        Carro pequeno, de dia
-                        <ArrowRight className="size-3.5 text-primary-text transition-transform group-hover:translate-x-0.5" />
-                      </span>
-                    </Link>
-                  </li>
-                ))}
+            )}
+            <h1 className="max-w-3xl font-display text-fluid-hero leading-[0.95]">
+              {texto(conteudo, "home_hero", "titulo", "Do desembarque às dunas")}
+            </h1>
+            <p className="mt-5 max-w-xl text-base text-muted-foreground sm:text-lg">
+              {texto(
+                conteudo,
+                "home_hero",
+                "texto",
+                "Transfer particular entre São Luís, Barreirinhas, Santo Amaro e toda a Rota das Emoções. Preço fechado por veículo, sem rateio e sem espera.",
+              )}
+            </p>
+
+            <form
+              onSubmit={buscar}
+              className="mt-8 max-w-xl rounded-lg border border-border bg-background/80 p-3 backdrop-blur"
+            >
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <Input
+                  value={busca}
+                  onChange={(e) => setBusca(e.target.value)}
+                  placeholder="Para onde você vai? Ex: Barreirinhas"
+                  className="h-11 border-border bg-card"
+                />
+                <Button type="submit" className="h-11 px-6">
+                  <Search className="size-4" /> Buscar
+                </Button>
+              </div>
+              {filtradas.length > 0 && (
+                <ul className="mt-3 divide-y divide-border overflow-hidden rounded-sm border border-border">
+                  {filtradas.slice(0, 4).map((r) => (
+                    <li key={r.slug}>
+                      <Link
+                        to="/transfers/$rota"
+                        params={{ rota: r.slug }}
+                        className="flex items-center justify-between px-3 py-2 text-sm hover:bg-accent"
+                      >
+                        <span>
+                          {r.origem} → {r.destino}
+                        </span>
+                        <ArrowRight className="size-4 text-primary" />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </form>
+          </div>
+          {/* Painel da promoção: no computador ocupa a coluna da direita do
+              topo (antes ficava pequeno embaixo da busca, com metade da tela
+              vazia); no celular vem logo depois da busca, na largura toda,
+              uma linha por rota. Valores vêm de rotas.preco_promocao, o mesmo
+              que o banco cobra na reserva do site (migração 0021). */}
+          {promocao.length > 0 && (
+            <aside
+              aria-labelledby="promocao-titulo"
+              className="overflow-hidden rounded-xl border border-primary/70 bg-background/90 shadow-2xl backdrop-blur"
+            >
+              <div className="flex items-center justify-between gap-3 bg-primary px-4 py-2.5 text-primary-foreground sm:px-5">
+                <h2
+                  id="promocao-titulo"
+                  className="font-display text-lg uppercase tracking-[0.12em] sm:text-xl"
+                >
+                  Promoção
+                </h2>
+                <span className="text-xs font-semibold uppercase tracking-wider">
+                  Só reservando no site
+                </span>
+              </div>
+              <ul className="divide-y divide-border">
+                {promocao.map((r) => {
+                  const promo = r.precoPromocao ?? r.precoPequeno;
+                  const economia = r.precoPequeno - promo;
+                  return (
+                    <li key={r.slug}>
+                      <Link
+                        to="/transfers/$rota"
+                        params={{ rota: r.slug }}
+                        className="group flex items-center justify-between gap-4 px-4 py-4 transition-colors hover:bg-accent sm:px-5 sm:py-5"
+                      >
+                        <span className="min-w-0">
+                          <span className="block font-display text-lg leading-tight sm:text-xl">
+                            {r.origem} <span className="text-foreground/70">→</span> {r.destino}
+                          </span>
+                          <span className="mt-1 block text-xs text-muted-foreground">
+                            Carro pequeno, de dia
+                          </span>
+                          {economia > 0 && (
+                            <span className="mt-1.5 inline-block rounded-sm bg-primary/20 px-1.5 py-0.5 text-xs font-semibold text-foreground">
+                              Economize {formatBRL(economia)}
+                            </span>
+                          )}
+                        </span>
+                        <span className="shrink-0 text-right">
+                          {economia > 0 && (
+                            <s className="block text-xs text-muted-foreground">
+                              {formatBRL(r.precoPequeno)}
+                            </s>
+                          )}
+                          <span className="block font-display text-3xl leading-none text-primary-text sm:text-4xl">
+                            {formatBRL(promo)}
+                          </span>
+                        </span>
+                        <ArrowRight
+                          aria-hidden
+                          className="size-5 shrink-0 text-primary-text transition-transform group-hover:translate-x-0.5"
+                        />
+                      </Link>
+                    </li>
+                  );
+                })}
               </ul>
-            </div>
-          ) : (
-            <span className="mt-6 inline-block rounded-sm border border-primary/60 px-3 py-1 text-xs uppercase tracking-[0.15em] text-primary-text">
-              Tarifário temporada 2026
-            </span>
+            </aside>
           )}
         </div>
       </section>
