@@ -1,5 +1,5 @@
 import { createFileRoute, Link, notFound, useNavigate } from "@tanstack/react-router";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Baby,
   CalendarCheck,
@@ -50,6 +50,7 @@ import { hojeEmMaranhao } from "@/lib/fuso-maranhao";
 import { periodoPelaHora } from "@/lib/periodo";
 import logo from "@/assets/logo.jpeg";
 import { focoDaFoto } from "@/lib/foco-foto";
+import { cn } from "@/lib/utils";
 
 const OUTRO_EMBARQUE = "outro";
 
@@ -225,6 +226,15 @@ function RotaDetalhe() {
   const periodo = periodoPelaHora(hora) ?? "dia";
   const [erros, setErros] = useState<ErrosReserva>({});
   const horaRef = useRef<HTMLInputElement>(null);
+  const botaoPrincipalRef = useRef<HTMLButtonElement>(null);
+  const [principalVisivel, setPrincipalVisivel] = useState(false);
+  useEffect(() => {
+    const alvo = botaoPrincipalRef.current;
+    if (!alvo || typeof IntersectionObserver === "undefined") return;
+    const obs = new IntersectionObserver(([e]) => setPrincipalVisivel(Boolean(e?.isIntersecting)));
+    obs.observe(alvo);
+    return () => obs.disconnect();
+  }, []);
   const [carro, setCarro] = useState<"pequeno" | "grande">("pequeno");
   const [passageiros, setPassageiros] = useState(2);
   const [embarqueEscolha, setEmbarqueEscolha] = useState("");
@@ -381,14 +391,20 @@ function RotaDetalhe() {
         </nav>
       </div>
 
-      <div className="mx-auto grid max-w-6xl gap-10 px-4 py-8 lg:grid-cols-[1fr_360px]">
-        <div>
+      {/* Sprint 3: no celular a ordem é título → formulário → resto (antes o
+          formulário vinha antes do próprio nome da rota). No computador o
+          título e o conteúdo ficam na coluna da esquerda e o formulário na
+          direita, ocupando as duas linhas, como antes. */}
+      <div className="mx-auto grid max-w-6xl gap-6 px-4 py-8 lg:grid-cols-[1fr_360px] lg:gap-x-10 lg:gap-y-0">
+        <div className="order-1 lg:order-none lg:col-start-1 lg:row-start-1">
           <h1 className="font-display text-fluid-2xl leading-tight">
             {rota.origem} <span className="text-foreground/70">→</span> {rota.destino}
           </h1>
           <p className="mt-3 text-sm text-muted-foreground">{rota.resumo}</p>
+        </div>
 
-          <div className="mt-5 flex flex-wrap gap-2">
+        <div className="order-3 lg:order-none lg:col-start-1 lg:row-start-2">
+          <div className="flex flex-wrap gap-2 lg:mt-5">
             {diferenciais.map((d) => (
               <span
                 key={d.texto}
@@ -555,7 +571,7 @@ function RotaDetalhe() {
             página inteira antes de conseguir reservar. lg:order-none
             restaura a ordem natural (conteúdo à esquerda, formulário à
             direita) a partir do breakpoint onde o grid de 2 colunas entra. */}
-        <aside className="order-first lg:order-none lg:sticky lg:top-24 lg:h-fit">
+        <aside className="order-2 lg:order-none lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:sticky lg:top-24 lg:h-fit">
           <div className="rounded-lg border border-border bg-card p-6">
             <p className="text-xs uppercase tracking-widest text-muted-foreground">Valor total</p>
             <p className="mt-1 font-display text-4xl">
@@ -784,21 +800,30 @@ function RotaDetalhe() {
                 ficam como opções secundárias. */}
             {reservaOnline ? (
               <>
-                <Button size="lg" className="mt-4 h-12 w-full text-base" onClick={reservarAgora}>
+                <Button
+                  ref={botaoPrincipalRef}
+                  size="lg"
+                  className="mt-4 h-12 w-full text-base"
+                  onClick={reservarAgora}
+                >
                   <CalendarCheck className="size-5" /> Reservar agora
                 </Button>
-                <div className="mt-2 grid grid-cols-2 gap-2">
-                  <Button variant="secondary" className="w-full" onClick={adicionarEContinuar}>
-                    <ShoppingBag className="size-4" /> + Carrinho
-                  </Button>
-                  <Button
-                    variant="outline"
-                    className="w-full border-whats/60 text-whats hover:bg-whats/10 hover:text-whats"
-                    onClick={reservarPeloWhatsapp}
-                  >
-                    <MessageCircle className="size-4" /> WhatsApp
-                  </Button>
-                </div>
+                {/* Sprint 3: um principal; WhatsApp em contorno; carrinho como
+                    link de texto para quem quer juntar mais de um trecho. */}
+                <Button
+                  variant="outline"
+                  className="mt-2 w-full border-whats/60 text-whats hover:bg-whats/10 hover:text-whats"
+                  onClick={reservarPeloWhatsapp}
+                >
+                  <MessageCircle className="size-4" /> Reservar pelo WhatsApp
+                </Button>
+                <button
+                  type="button"
+                  onClick={adicionarEContinuar}
+                  className="mt-2 inline-flex min-h-11 w-full items-center justify-center gap-1.5 text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground hover:no-underline"
+                >
+                  <ShoppingBag className="size-4" /> Adicionar e escolher outro trecho
+                </button>
               </>
             ) : (
               <>
@@ -834,9 +859,17 @@ function RotaDetalhe() {
         </div>
       </section>
 
-      {/* Barra fixa no rodapé (mobile): preço + adicionar sempre visíveis */}
+      {/* Barra fixa no rodapé (mobile): preço + reservar. Some enquanto o
+          botão principal do formulário está na tela (não repete o mesmo
+          botão duas vezes). */}
       <div aria-hidden className="h-24 md:hidden" />
-      <div className="fixed inset-x-0 bottom-[calc(4.25rem+var(--safe-bottom))] z-40 border-t border-border bg-background/95 px-4 py-3 backdrop-blur md:hidden">
+      <div
+        className={cn(
+          "fixed inset-x-0 bottom-[calc(4.25rem+var(--safe-bottom))] z-40 border-t border-border bg-background/95 px-4 py-3 backdrop-blur transition-transform md:hidden",
+          principalVisivel && "pointer-events-none translate-y-[200%]",
+        )}
+        aria-hidden={principalVisivel || undefined}
+      >
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
           <div className="min-w-0">
             <p className="text-xs uppercase tracking-widest text-muted-foreground">

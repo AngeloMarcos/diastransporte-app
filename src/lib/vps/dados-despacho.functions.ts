@@ -134,17 +134,33 @@ type PedidoListaRow = {
 // host, em vez de uma rota própria — mesmo dado, um lugar só. Ficou de fora
 // da Etapa 7 por engano (portei a lógica de listar/importar/atribuir, mas
 // não essa) — usuário notou faltar ao comparar com o painel original.
+/** Corrida de hoje/amanhã na Visão geral, com o necessário para a mensagem
+ * pronta ao motorista (lib/pedido-whatsapp.ts). */
+export type CorridaProxima = {
+  id: number;
+  passageiro_nome: string;
+  passageiro_telefone: string | null;
+  passageiros: number | null;
+  cidade_atendimento: string;
+  hotel: string | null;
+  ponto_partida: string | null;
+  ponto_chegada: string | null;
+  numero_voo: string | null;
+  observacao_motorista: string | null;
+  data_hora_encontro: string;
+  status: string;
+  direcao: "IN" | "OUT";
+  fornecedor_id: string | null;
+  fornecedor_nome: string | null;
+  fornecedor_telefone: string | null;
+  categoria_nome: string | null;
+  rota_trecho: string | null;
+};
+
 export const vpsDashboardDespacho = createServerFn({ method: "GET" }).handler(
   async (): Promise<{
     porStatus: Record<string, number>;
-    hoje: {
-      id: number;
-      passageiro_nome: string;
-      cidade_atendimento: string;
-      data_hora_encontro: string;
-      status: string;
-      direcao: "IN" | "OUT";
-    }[];
+    proximas: CorridaProxima[];
     semMotorista: {
       id: number;
       passageiro_nome: string;
@@ -165,22 +181,24 @@ export const vpsDashboardDespacho = createServerFn({ method: "GET" }).handler(
     // Achado revisando performance/correção: setHours(0,0,0,0) usa o fuso do
     // PROCESSO Node, não o de Maranhão (UTC-3 fixo) — num container rodando
     // em UTC (padrão comum), "hoje" ficava até 3h errado perto da meia-noite.
-    const { inicio: inicioHoje, fim: fimHoje } = limitesDoDiaEmMaranhao();
+    const { inicio: inicioHoje } = limitesDoDiaEmMaranhao();
 
-    const hoje = await ctx.sql<
-      {
-        id: number;
-        passageiro_nome: string;
-        cidade_atendimento: string;
-        data_hora_encontro: string;
-        status: string;
-        direcao: "IN" | "OUT";
-      }[]
-    >`
-      SELECT id, passageiro_nome, cidade_atendimento, data_hora_encontro, status, direcao
-        FROM public.pedidos
-       WHERE data_hora_encontro BETWEEN ${inicioHoje} AND ${fimHoje}
-       ORDER BY data_hora_encontro
+    // Hoje e amanhã (relógio do Maranhão), com o que a mensagem pronta ao
+    // motorista precisa — a Visão geral manda a corrida pelo WhatsApp dali.
+    const amanha = limitesDoDiaEmMaranhao(new Date(Date.now() + 24 * 60 * 60 * 1000));
+    const proximas = await ctx.sql<CorridaProxima[]>`
+      SELECT p.id, p.passageiro_nome, p.passageiro_telefone, p.passageiros, p.cidade_atendimento,
+             p.hotel, p.ponto_partida, p.ponto_chegada, p.numero_voo, p.observacao_motorista,
+             p.data_hora_encontro, p.status, p.direcao, p.fornecedor_id,
+             f.nome AS fornecedor_nome, f.telefone AS fornecedor_telefone,
+             cat.nome AS categoria_nome, r.origem || ' → ' || r.destino AS rota_trecho
+        FROM public.pedidos p
+        LEFT JOIN public.fornecedores f ON f.id = p.fornecedor_id
+        LEFT JOIN public.categorias_veiculo cat ON cat.id = p.categoria_veiculo_id
+        LEFT JOIN public.rotas r ON r.id = p.rota_id
+       WHERE p.data_hora_encontro BETWEEN ${inicioHoje} AND ${amanha.fim}
+         AND p.status <> 'venda_cancelada'
+       ORDER BY p.data_hora_encontro
     `;
     const semMotorista = await ctx.sql<
       {
@@ -197,7 +215,7 @@ export const vpsDashboardDespacho = createServerFn({ method: "GET" }).handler(
        ORDER BY data_hora_encontro DESC
        LIMIT 20
     `;
-    return { porStatus, hoje: [...hoje], semMotorista: [...semMotorista] };
+    return { porStatus, proximas: [...proximas], semMotorista: [...semMotorista] };
   },
 );
 

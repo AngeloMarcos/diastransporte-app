@@ -19,6 +19,7 @@ import type { RotaRow } from "@/lib/rotasMap";
 import { sessaoAtual } from "@/lib/vps/sessao.functions";
 import {
   vpsAtualizarStatus,
+  vpsGerarPedidoDaReserva,
   vpsCancelarMinhaViagem,
   vpsContarMesmoCarroData,
   vpsCriarBloco,
@@ -210,6 +211,12 @@ export async function contarConflitosPotenciais(
 ): Promise<number> {
   if (!data) return 0;
   return vpsContarMesmoCarroData({ data: { carro, data } });
+}
+
+/** Lança no despacho uma reserva do site que ficou sem pedido. */
+export async function gerarPedidoDaReserva(id: string): Promise<number> {
+  const r = await vpsGerarPedidoDaReserva({ data: { id } });
+  return r.pedidoId;
 }
 
 export async function atualizarStatusAgendamento(id: string, status: string): Promise<void> {

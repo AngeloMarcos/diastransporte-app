@@ -489,6 +489,44 @@ export const vpsAtualizarStatus = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/** Lança no despacho a reserva que ficou sem pedido (a criação automática
+ * roda fora da transação da reserva e pode falhar). Reaproveita a mesma
+ * criarPedidoDespacho, que é idempotente: chamar duas vezes não duplica. */
+export const vpsGerarPedidoDaReserva = createServerFn({ method: "POST" })
+  .inputValidator((data) => z.object({ id: z.string().uuid() }).parse(data))
+  .handler(async ({ data }): Promise<{ pedidoId: number }> => {
+    const ctx = await contexto();
+    const admin = await ctx.admin();
+    const [reserva] = await ctx.sql<AgendamentoRow[]>`
+      SELECT * FROM public.agendamentos WHERE id = ${data.id}
+    `;
+    if (!reserva) throw new Error("Reserva não encontrada.");
+    if (reserva.pedido_id) return { pedidoId: Number(reserva.pedido_id) };
+    if (reserva.status === "cancelado")
+      throw new Error("Reserva cancelada não vai para o despacho.");
+    const [dono] = reserva.user_id
+      ? await ctx.sql<
+          { nome: string }[]
+        >`SELECT nome FROM public.usuarios WHERE id = ${reserva.user_id}`
+      : [];
+    const { criarPedidoDespacho } = await import("./despacho-sync.server");
+    await criarPedidoDespacho(ctx.sql, reserva, dono ?? null);
+    const [depois] = await ctx.sql<{ pedido_id: number | null }[]>`
+      SELECT pedido_id FROM public.agendamentos WHERE id = ${data.id}
+    `;
+    if (!depois?.pedido_id)
+      throw new Error("Não foi possível criar o pedido. Confira a rota da reserva.");
+    await ctx.auditar(admin, {
+      acao: "criar",
+      entidade: "pedido",
+      entidadeId: String(depois.pedido_id),
+      resumo: `Pedido #${depois.pedido_id} lançado a partir da reserva do site`,
+      antes: null,
+      depois: { agendamento_id: data.id },
+    });
+    return { pedidoId: Number(depois.pedido_id) };
+  });
+
 export const vpsRemoverAgendamento = createServerFn({ method: "POST" })
   .inputValidator((data) => z.object({ id: z.string().uuid() }).parse(data))
   .handler(async ({ data }) => {

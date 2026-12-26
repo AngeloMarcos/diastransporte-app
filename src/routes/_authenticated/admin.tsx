@@ -108,6 +108,7 @@ import {
   atualizarEmpresaCliente,
   atualizarPedido,
   atualizarStatusAgendamento,
+  gerarPedidoDaReserva,
   criarBlocoConteudo,
   criarCanalVenda,
   criarCategoriaVeiculo,
@@ -165,10 +166,11 @@ import {
   type LeadRow,
   type LeadStatus,
 } from "@/lib/leads";
-import type { PedidoImportRow } from "@/lib/vps/dados-despacho.functions";
+import type { CorridaProxima, PedidoImportRow } from "@/lib/vps/dados-despacho.functions";
 import { encerrarSessaoAtual, useAuth } from "@/hooks/useAuth";
 import { cn } from "@/lib/utils";
 import {
+  diaEmMaranhao,
   filtrarPorPeriodo,
   PERIODOS_PAINEL,
   resumirPeriodo,
@@ -205,6 +207,7 @@ import { transicoesPermitidas, type PedidoStatus } from "@/lib/pedidos-transicoe
 import { PEDIDO_STATUS_META, PEDIDO_STATUS_OPTIONS, formatarDataHora } from "@/lib/pedidos-status";
 import { formatarData } from "@/lib/formatar-data";
 import {
+  dataHoraMaranhao,
   linkWhatsappComTexto,
   mensagemConfirmacaoReserva,
   mensagemParaMotorista,
@@ -221,8 +224,10 @@ import { linkWhatsappConvite, mensagemConviteMotorista, montarLinkConvite } from
 // string) porque a lista de abas válidas só existe mais
 // abaixo no arquivo — o componente é quem decide o fallback pra "geral".
 export const Route = createFileRoute("/_authenticated/admin")({
-  validateSearch: (busca: Record<string, unknown>): { aba?: string } =>
-    typeof busca["aba"] === "string" ? { aba: busca["aba"] } : {},
+  validateSearch: (busca: Record<string, unknown>): { aba?: string; motorista?: "none" } => ({
+    ...(typeof busca["aba"] === "string" ? { aba: busca["aba"] } : {}),
+    ...(busca["motorista"] === "none" ? { motorista: "none" as const } : {}),
+  }),
   head: () => ({
     meta: [
       { title: "Painel do administrador — Dias Transporte" },
@@ -315,15 +320,20 @@ function AdminPage() {
   // ficarem fora de sincronia com o estado. Cai em "geral" se a query
   // string não tiver nada, tiver um valor desconhecido, ou apontar pra uma
   // aba que não existe.
-  const { aba: abaBruta } = Route.useSearch();
+  const { aba: abaBruta, motorista: motoristaNaUrl } = Route.useSearch();
   // Auditoria do site: /admin?aba=pedidos caía na Visão geral porque a chave
   // interna da aba é "corridas" (só o rótulo virou "Pedidos"). Aceita os
   // dois nomes — link que alguém monta pelo nome que vê no menu funciona.
   const abaNaUrl = abaBruta === "pedidos" ? "corridas" : abaBruta;
   const abaValida = abasVisiveis.find((a) => a.id === abaNaUrl);
   const aba = abaValida?.id ?? "geral";
-  function setAba(novaAba: AbaId) {
-    void navigate({ to: "/admin", search: { aba: novaAba }, replace: true });
+  // filtro.motorista = "none" abre Pedidos já filtrado em "sem motorista".
+  function setAba(novaAba: AbaId, filtro?: { motorista?: "none" }) {
+    void navigate({
+      to: "/admin",
+      search: { aba: novaAba, ...(filtro?.motorista ? { motorista: filtro.motorista } : {}) },
+      replace: true,
+    });
   }
   const [menuAberto, setMenuAberto] = useState(false);
   const [permissaoNotif, setPermissaoNotif] = useState<NotificationPermission | null>(null);
@@ -518,7 +528,7 @@ function AdminPage() {
             <AdminLeads />
           </TabsContent>
           <TabsContent value="corridas" className="mt-0">
-            <AdminPedidos />
+            <AdminPedidos key={motoristaNaUrl ?? "todos"} motoristaInicial={motoristaNaUrl} />
           </TabsContent>
           <TabsContent value="fornecedores" className="mt-0">
             <AdminFornecedores />
@@ -664,6 +674,114 @@ function MenuAdmin({
   );
 }
 
+/** Corridas de hoje e amanhã no topo da Visão geral: quem é o motorista e
+ * o botão de mandar a corrida pronta pelo WhatsApp, sem abrir Pedidos. */
+function ProximasCorridas({
+  corridas,
+  carregando,
+  onVerSemMotorista,
+}: {
+  corridas: CorridaProxima[];
+  carregando: boolean;
+  onVerSemMotorista: () => void;
+}) {
+  const hoje = diaEmMaranhao(new Date());
+  const grupos = [
+    { titulo: "Hoje", itens: corridas.filter((c) => diaEmMaranhao(c.data_hora_encontro) === hoje) },
+    {
+      titulo: "Amanhã",
+      itens: corridas.filter((c) => diaEmMaranhao(c.data_hora_encontro) !== hoje),
+    },
+  ];
+  const semMotorista = corridas.filter((c) => !c.fornecedor_id).length;
+  return (
+    <section
+      aria-labelledby="titulo-proximas"
+      className="rounded-lg border border-border bg-card p-5"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="titulo-proximas" className="font-display text-lg">
+          Próximas corridas
+        </h2>
+        {semMotorista > 0 && (
+          <button
+            type="button"
+            onClick={onVerSemMotorista}
+            className="rounded-full bg-amber-500/15 px-2.5 py-1 text-xs font-semibold text-amber-300 hover:bg-amber-500/25"
+          >
+            {semMotorista} sem motorista
+          </button>
+        )}
+      </div>
+      {carregando ? (
+        <ListaCarregando linhas={2} />
+      ) : (
+        <div className="mt-3 grid gap-4 lg:grid-cols-2">
+          {grupos.map((g) => (
+            <div key={g.titulo}>
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                {g.titulo} ({g.itens.length})
+              </h3>
+              {g.itens.length === 0 ? (
+                <p className="mt-2 text-sm text-muted-foreground">Nenhuma corrida.</p>
+              ) : (
+                <ul className="mt-1 divide-y divide-border">
+                  {g.itens.map((c) => {
+                    const linkMotorista = c.fornecedor_nome
+                      ? linkWhatsappComTexto(
+                          c.fornecedor_telefone,
+                          mensagemParaMotorista(c, c.fornecedor_nome),
+                        )
+                      : null;
+                    return (
+                      <li
+                        key={c.id}
+                        className="flex flex-wrap items-center justify-between gap-2 py-3"
+                      >
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium">
+                            {dataHoraMaranhao(c.data_hora_encontro).split(" às ")[1]} ·{" "}
+                            {c.passageiro_nome}
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            {c.rota_trecho ?? c.cidade_atendimento} ·{" "}
+                            {c.fornecedor_nome ? (
+                              c.fornecedor_nome
+                            ) : (
+                              <span className="font-medium text-amber-300">sem motorista</span>
+                            )}
+                          </p>
+                        </div>
+                        <div className="flex shrink-0 gap-2">
+                          {linkMotorista && (
+                            <Button
+                              asChild
+                              size="icon"
+                              variant="secondary"
+                              className="size-10"
+                              title="Enviar corrida ao motorista"
+                              aria-label={`Enviar corrida de ${c.passageiro_nome} ao motorista`}
+                            >
+                              <a href={linkMotorista} target="_blank" rel="noreferrer">
+                                <MessageCircle className="size-4" />
+                              </a>
+                            </Button>
+                          )}
+                          <CorridaDetalheDialog pedidoId={c.id} />
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
 /** Título de grupo no menu do painel (Operação, Site, Cadastros, Sistema). */
 function GrupoLabel({ texto }: { texto: string }) {
   return (
@@ -696,7 +814,11 @@ function StatCard({
   );
 }
 
-function AdminVisaoGeral({ onIrPara }: { onIrPara: (aba: (typeof abas)[number]["id"]) => void }) {
+function AdminVisaoGeral({
+  onIrPara,
+}: {
+  onIrPara: (aba: (typeof abas)[number]["id"], filtro?: { motorista?: "none" }) => void;
+}) {
   // Sprint 5: "Primeiros passos" pode ser recolhido; a escolha fica no aparelho.
   const [passosRecolhidos, setPassosRecolhidos] = useState(false);
   useEffect(() => {
@@ -841,6 +963,12 @@ function AdminVisaoGeral({ onIrPara }: { onIrPara: (aba: (typeof abas)[number]["
           </Button>
         </div>
       )}
+
+      <ProximasCorridas
+        corridas={despacho?.proximas ?? []}
+        carregando={carregandoDespacho}
+        onVerSemMotorista={() => onIrPara("corridas", { motorista: "none" })}
+      />
 
       {passosFeitos < passos.length && (
         <div className="rounded-lg border border-border bg-card p-5">
@@ -1116,43 +1244,20 @@ function AdminVisaoGeral({ onIrPara }: { onIrPara: (aba: (typeof abas)[number]["
               })()}
             </div>
 
-            <div className="grid gap-4 md:grid-cols-2">
+            <div>
               <div className="rounded-lg border border-border bg-card p-5">
-                <h3 className="font-display text-lg">Pedidos de hoje</h3>
-                {despacho?.hoje.length ? (
-                  <div className="mt-4 divide-y divide-border">
-                    {despacho.hoje.map((p) => (
-                      <button
-                        key={p.id}
-                        type="button"
-                        onClick={() => onIrPara("corridas")}
-                        className="flex w-full flex-wrap items-center justify-between gap-2 py-3 text-left"
-                      >
-                        <div>
-                          <p className="text-sm font-medium">
-                            {p.passageiro_nome} · {p.cidade_atendimento}
-                          </p>
-                          <p className="text-xs text-muted-foreground">
-                            {formatarDataHora(p.data_hora_encontro)} ·{" "}
-                            {p.direcao === "IN" ? "Chegada" : "Saída"}
-                          </p>
-                        </div>
-                        <Badge
-                          variant="outline"
-                          className={PEDIDO_STATUS_META[p.status as PedidoStatus].badgeClass}
-                        >
-                          {PEDIDO_STATUS_META[p.status as PedidoStatus].label}
-                        </Badge>
-                      </button>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="mt-4 text-sm text-muted-foreground">Nenhum pedido hoje.</p>
-                )}
-              </div>
-
-              <div className="rounded-lg border border-border bg-card p-5">
-                <h3 className="font-display text-lg">Sem motorista atribuído</h3>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="font-display text-lg">Sem motorista atribuído</h3>
+                  {despacho?.semMotorista.length ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => onIrPara("corridas", { motorista: "none" })}
+                    >
+                      Ver todos em Pedidos
+                    </Button>
+                  ) : null}
+                </div>
                 {despacho?.semMotorista.length ? (
                   <div className="mt-4 divide-y divide-border">
                     {despacho.semMotorista.map((p) => (
@@ -2571,11 +2676,17 @@ function exportarPedidosCSV(linhas: CorridaRow[]) {
 // de texto não buscam a cada tecla — pra não martelar o Postgres a cada
 // letra digitada num filtro que pode ter vários campos preenchidos ao
 // mesmo tempo.
-function AdminPedidos() {
-  const [draft, setDraft] = useState<PedidoFiltroDraft>(PEDIDO_FILTRO_VAZIO);
-  const [aplicado, setAplicado] = useState<FiltroPedidosAdmin>({});
+function AdminPedidos({ motoristaInicial }: { motoristaInicial?: "none" | undefined }) {
+  // Vindo de "Sem motorista" na Visão geral: já abre filtrado.
+  const filtroInicial: PedidoFiltroDraft = motoristaInicial
+    ? { ...PEDIDO_FILTRO_VAZIO, fornecedor: "none" }
+    : PEDIDO_FILTRO_VAZIO;
+  const [draft, setDraft] = useState<PedidoFiltroDraft>(filtroInicial);
+  const [aplicado, setAplicado] = useState<FiltroPedidosAdmin>(() =>
+    paraFiltroAplicado(filtroInicial),
+  );
   const filtrosAtivos = Object.keys(aplicado).length > 0;
-  const [maisFiltros, setMaisFiltros] = useState(false);
+  const [maisFiltros, setMaisFiltros] = useState(motoristaInicial === "none");
   const extrasAtivos = [
     draft.cidade.trim() !== "",
     draft.direcao !== "todas",
@@ -5562,6 +5673,16 @@ function AdminAgendamentos() {
     onError: (e) => toast.error(e instanceof Error ? e.message : "Erro ao remover."),
   });
 
+  const gerarPedido = useMutation({
+    mutationFn: (id: string) => gerarPedidoDaReserva(id),
+    onSuccess: (pedidoId) => {
+      toast.success(`Pedido #${pedidoId} criado no despacho.`);
+      void queryClient.invalidateQueries({ queryKey: ["admin-agendamentos"] });
+      void queryClient.invalidateQueries({ queryKey: ["admin-corridas"] });
+    },
+    onError: (e) => toast.error(e instanceof Error ? e.message : "Erro ao criar o pedido."),
+  });
+
   const lista = useMemo(() => data ?? [], [data]);
   const contagem = contarStatus(lista);
   const totalAtrasadas = useMemo(() => lista.filter(estaAtrasada).length, [lista]);
@@ -5701,11 +5822,26 @@ function AdminAgendamentos() {
                       </p>
                     ) : a.status !== "cancelado" ? (
                       // O pedido é criado fora da transação da reserva (best
-                      // effort): se falhou, a reserva fica sem despacho e
-                      // precisa ser lançada à mão em Pedidos.
-                      <p className="mt-1 text-xs font-medium text-amber-300">
-                        Sem pedido no despacho: lance em Pedidos → Novo pedido.
-                      </p>
+                      // effort): se falhou, a reserva fica sem despacho.
+                      <div className="mt-2 flex flex-wrap items-center gap-2">
+                        <p className="text-xs font-medium text-amber-300">
+                          Esta reserva ainda não está no despacho.
+                        </p>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-9 border-amber-500/40"
+                          disabled={gerarPedido.isPending}
+                          onClick={() => gerarPedido.mutate(a.id)}
+                        >
+                          {gerarPedido.isPending && gerarPedido.variables === a.id ? (
+                            <Loader2 className="size-4 animate-spin" />
+                          ) : (
+                            <Car className="size-4" />
+                          )}
+                          Lançar no despacho
+                        </Button>
+                      </div>
                     ) : null}
                     {a.observacoes ? <p className="mt-2 text-sm">{a.observacoes}</p> : null}
                   </div>
